@@ -1,0 +1,14 @@
+import type { Handler } from "./context";
+export declare const indexStmt: Handler;
+export declare const viewStmt: Handler;
+export declare const createEnum: Handler;
+export declare const alterEnum: Handler;
+export declare const createSeq: Handler;
+export declare const alterSeq: Handler;
+export declare const createSchema: Handler;
+export declare const truncate: Handler;
+export declare const dml: (op: "insert" | "update" | "delete") => Handler;
+export declare const transaction: Handler;
+export declare const variableSet: Handler;
+export declare const noop: (note: string) => Handler;
+export declare const dropStmt: Handler;
