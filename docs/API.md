@@ -3,12 +3,14 @@
 Base path `/api`. Success: `{ "data": ..., "meta": ... }`. Failure: `{ "error": { "code", "message", "details?" } }`.
 Mutations require same-origin (or no `Origin`). Lists accept `page`, `pageSize`, `q`.
 With `AUTH_ENABLED=true` every route except the public ones needs a session (`401 UNAUTHENTICATED`) and returns only that user's data.
-Rate limiting is per client address in four classes (read, write, heavy, auth); a limited request gets `429 RATE_LIMITED` with `Retry-After`, and every response carries `RateLimit-Limit` / `RateLimit-Remaining`.
+Rate limiting is per client address in four classes (read, write, heavy, auth); limits are per client address and, once signed in, per user; a limited request gets `429 RATE_LIMITED` with `Retry-After`, and every response carries `RateLimit-Limit` / `RateLimit-Remaining`.
 
 | Method & path | Purpose |
 |---|---|
 | `GET /health` (public, never rate-limited) | Mode, database state, feature flags, limits, demo notice |
 | `GET /me` (public) | `{ authEnabled, signupEnabled, user }`; `user` is null when signed out (demo mode reports the demo user) |
+| `DELETE /me` | Permanently deletes the signed-in account and everything it owns. Body `{ password, confirm: "delete my account" }`; wrong password `422`; demo mode `400` |
+| `POST /auth/two-factor/enable`, `/auth/two-factor/verify-totp`, `/auth/two-factor/verify-backup-code`, `/auth/two-factor/disable` | Two-step verification (Better Auth plugin). `enable` and `disable` need the password; sign-in answers `{ twoFactorRedirect: true }` and sets no session until a code is verified |
 | `POST /auth/sign-up/email`, `/auth/sign-in/email`, `/auth/sign-out`, `GET /auth/get-session` … | Better Auth (only when `AUTH_ENABLED=true`). Session is an HttpOnly cookie. These routes use Better Auth's own error shape `{ code, message }`, not the envelope |
 | `GET /dashboard` | Totals, risk distribution, needs-attention, recent activity |
 | `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id` | Projects. Delete needs `?confirm=<exact name>` |

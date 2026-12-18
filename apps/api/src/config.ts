@@ -34,6 +34,11 @@ const schema = z.object({
   RATE_LIMIT_READ_PER_MIN: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_WRITE_PER_MIN: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_HEAVY_PER_MIN: z.coerce.number().int().min(1).default(12),
+  /**
+   * With accounts on, the per-address ceiling is this many times the per-user budget, so several users behind one NAT
+   * are not throttled together; each user is limited on their own (by id) and anonymous/public routes stay at 1x.
+   */
+  RATE_LIMIT_IP_FACTOR: z.coerce.number().int().min(1).max(100).default(5),
   RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().min(1).default(10),
   /** Queued + running rehearsals one user may have at once. */
   REHEARSAL_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(50).default(2),

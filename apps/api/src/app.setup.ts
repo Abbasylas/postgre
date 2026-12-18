@@ -39,6 +39,12 @@ export function configureApp(app: INestApplication): void {
         res.status(403).set("Cache-Control", "no-store").json({ error: { code: "FORBIDDEN_ORIGIN", message: "Cross-origin requests are not allowed." } });
         return;
       }
+      // Account deletion goes through DELETE /api/me, which always demands the password. Better Auth's own route would
+      // accept a fresh session alone, so it is not reachable from outside.
+      if (/^\/api\/auth\/delete-user(\/|$|\?)/.test(req.originalUrl)) {
+        res.status(404).set("Cache-Control", "no-store").json({ error: { code: "NOT_FOUND", message: "Unknown resource." } });
+        return;
+      }
       const r = limiter.hit(clientKey(req), "auth");
       if (!r.allowed) {
         res.status(429).set({ "Retry-After": String(r.retryAfterSec), "Cache-Control": "no-store" }).json({ error: { code: "RATE_LIMITED", message: `Too many requests. Try again in ${r.retryAfterSec} seconds.` } });

@@ -3,7 +3,7 @@ import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AllExceptionsFilter } from "./http/all-exceptions.filter";
 import { ActorGuard } from "./http/actor.guard";
 import { AuthModule } from "./auth/auth.module";
-import { RateLimitGuard } from "./rate-limit/rate-limit.guard";
+import { RateLimitGuard, UserRateLimitGuard } from "./rate-limit/rate-limit.guard";
 import { SameOriginGuard } from "./http/same-origin.guard";
 import { RepositoryProvider } from "./repositories/repository.provider";
 import { AnalysisModule } from "./analysis/analysis.module";
@@ -29,6 +29,7 @@ class PersistenceModule {}
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: SameOriginGuard },
     { provide: APP_GUARD, useClass: ActorGuard },
+    { provide: APP_GUARD, useClass: UserRateLimitGuard },
   ],
 })
 export class AppModule {}

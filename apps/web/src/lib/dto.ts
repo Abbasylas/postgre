@@ -78,5 +78,5 @@ export interface ExampleMigration { id: string; name: string; summary: string; s
 export interface MeDto {
   authEnabled: boolean;
   signupEnabled: boolean;
-  user: { name: string; email: string | null; demo: boolean } | null;
+  user: { name: string; email: string | null; demo: boolean; twoFactorEnabled: boolean } | null;
 }

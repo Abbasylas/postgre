@@ -1,4 +1,4 @@
--- Read-only catalog queries for the optional ENABLE_SCHEMA_INTROSPECTION feature. NOT EXECUTED by this repository.
+-- Read-only catalog queries for the optional ENABLE_SCHEMA_INTROSPECTION feature..
 -- They read pg_catalog / information_schema only and take no locks beyond catalog snapshots.
 -- Run only against a database the owner names and for which they supply a read-only connection string.
 
@@ -26,6 +26,7 @@ WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2, 3;
 SELECT schemaname, viewname, definition FROM pg_views
 WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2;
 
--- Approximate table sizes (estimates from pg_class, labelled "estimate" wherever shown; never exact counts)
-SELECT c.oid::regclass::text AS table, c.reltuples::bigint AS estimated_rows, pg_total_relation_size(c.oid) AS total_bytes
+-- Approximate table sizes (estimates from pg_class, labelled "estimate" wherever shown; never exact counts).
+-- estimated_rows is NULL (unknown) for tables PostgreSQL has not analysed yet; it is never shown as 0.
+SELECT c.oid::regclass::text AS table, CASE WHEN c.reltuples < 0 THEN NULL ELSE c.reltuples::bigint END AS estimated_rows, pg_total_relation_size(c.oid) AS total_bytes
 FROM pg_class c WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text NOT IN ('pg_catalog','information_schema','pg_toast');

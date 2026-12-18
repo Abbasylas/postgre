@@ -25,7 +25,7 @@ export interface TestApp {
 
 const ENV_KEYS = [
   "APP_MODE", "DATABASE_URL", "ENABLE_DATABASE_REHEARSALS", "REHEARSAL_DATABASE_URL", "AUTH_ENABLED", "BETTER_AUTH_SECRET", "PUBLIC_URL", "AUTH_ALLOW_SIGNUP",
-  "TRUST_PROXY_HOPS", "RATE_LIMIT_ENABLED", "RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_HEAVY_PER_MIN", "RATE_LIMIT_AUTH_PER_MIN",
+  "TRUST_PROXY_HOPS", "RATE_LIMIT_ENABLED", "RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_HEAVY_PER_MIN", "RATE_LIMIT_AUTH_PER_MIN", "RATE_LIMIT_IP_FACTOR",
   "REHEARSAL_MAX_ACTIVE_PER_USER", "MAX_PROJECTS_PER_USER",
 ];
 
@@ -38,7 +38,11 @@ export const fakeAuth = {
       const name = m[1] as string;
       // Stable uuid per name so ownership checks behave like real ids.
       const hex = Buffer.from(name).toString("hex").padEnd(12, "0").slice(0, 12);
-      return { user: { id: `00000000-0000-4000-8000-${hex}`, name, email: `${name}@example.test` } };
+      return { user: { id: `00000000-0000-4000-8000-${hex}`, name, email: `${name}@example.test`, twoFactorEnabled: false } };
+    },
+    /** Stand-in for Better Auth's deleteUser: password "right" succeeds, anything else is a 400, like INVALID_PASSWORD. */
+    async deleteUser({ body }: { headers: Headers; body: { password: string } }) {
+      return body.password === "right" ? new Response("{}", { status: 200, headers: { "set-cookie": "sid=; Max-Age=0; Path=/" } }) : new Response("{}", { status: 400 });
     },
   },
 };

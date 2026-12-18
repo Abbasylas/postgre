@@ -110,6 +110,81 @@ describe("rate limiting", () => {
   });
 });
 
+describe("per-user rate limiting", () => {
+  const write = (name: string, i: number) => app!.call("POST", "/projects", { ...as(name), body: project(`${name}${i}`) });
+
+  it("gives each signed-in user their own budget even from one shared address", async () => {
+    app = await startApp({ ...AUTH_ENV, RATE_LIMIT_ENABLED: "true", RATE_LIMIT_WRITE_PER_MIN: "2", RATE_LIMIT_IP_FACTOR: "5" }, { fakeAuth: true });
+    expect((await write("alice", 0)).status).toBe(201);
+    expect((await write("alice", 1)).status).toBe(201);
+    const blocked = await write("alice", 2);
+    expect(blocked.status).toBe(429);
+    expect(blocked.json.error.code).toBe("RATE_LIMITED");
+    // Bob shares Alice's address (no proxy header) but is not throttled with her.
+    expect((await write("bob", 0)).status).toBe(201);
+    expect((await write("bob", 1)).status).toBe(201);
+    expect((await write("bob", 2)).status).toBe(429);
+  });
+
+  it("still caps the shared address at the ceiling (factor x the per-user budget)", async () => {
+    app = await startApp({ ...AUTH_ENV, RATE_LIMIT_ENABLED: "true", RATE_LIMIT_WRITE_PER_MIN: "2", RATE_LIMIT_IP_FACTOR: "2" }, { fakeAuth: true });
+    const names = ["u1", "u2", "u3"];
+    const results: number[] = [];
+    for (const n of names) for (let i = 0; i < 2; i++) results.push((await write(n, i)).status); // 6 writes, 2 each
+    expect(results.slice(0, 4)).toEqual([201, 201, 201, 201]); // ceiling is 2 x 2 = 4
+    expect(results.slice(4)).toEqual([429, 429]);
+  });
+
+  it("keeps public routes at the base budget even when accounts are on", async () => {
+    app = await startApp({ ...AUTH_ENV, RATE_LIMIT_ENABLED: "true", RATE_LIMIT_HEAVY_PER_MIN: "2", RATE_LIMIT_IP_FACTOR: "5" }, { fakeAuth: true });
+    const codes: number[] = [];
+    for (let i = 0; i < 3; i++) codes.push((await app.call("POST", "/sql/validate", { body: { sql: "select 1" } })).status);
+    expect(codes).toEqual([200, 200, 429]);
+  });
+
+  it("does not apply a per-user bucket in demo mode", async () => {
+    app = await startApp({ RATE_LIMIT_ENABLED: "true", RATE_LIMIT_READ_PER_MIN: "3" });
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i++) codes.push((await app.call("GET", "/projects")).status);
+    expect(codes).toEqual([200, 200, 200, 429]); // address bucket at 1x (factor only applies with accounts)
+  });
+});
+
+describe("account deletion", () => {
+  const del = (name: string | null, body: unknown) => app!.call("DELETE", "/me", { ...(name ? as(name) : {}), body });
+  const phrase = "delete my account";
+
+  it("needs a session, the password and the typed phrase", async () => {
+    app = await startApp(AUTH_ENV, { fakeAuth: true });
+    expect((await del(null, { password: "right", confirm: phrase })).status).toBe(401);
+    expect((await del("zed", { password: "right" })).status).toBe(422);
+    expect((await del("zed", { confirm: phrase })).status).toBe(422);
+    expect((await del("zed", { password: "right", confirm: "yes" })).status).toBe(422);
+  });
+
+  it("rejects a wrong password without signing the user out, and succeeds with the right one", async () => {
+    app = await startApp(AUTH_ENV, { fakeAuth: true });
+    const bad = await del("zed", { password: "wrong", confirm: phrase });
+    expect(bad.status).toBe(422);
+    expect(bad.json.error.message).toMatch(/password is incorrect/i);
+    expect((await app.call("GET", "/me", as("zed"))).json.data.user).not.toBeNull();
+    const ok = await del("zed", { password: "right", confirm: phrase });
+    expect(ok.status).toBe(200);
+    expect(ok.json.data).toEqual({ deleted: true });
+    expect(String(ok.headers["set-cookie"])).toMatch(/Max-Age=0/);
+  });
+
+  it("is refused in demo mode, and Better Auth's password-less route is not reachable", async () => {
+    app = await startApp();
+    const r = await del(null, { password: "x", confirm: phrase });
+    expect(r.status).toBe(400);
+    await app.close();
+    app = await startApp(AUTH_ENV, { fakeAuth: true });
+    const raw = await app.call("POST", "/auth/delete-user", { ...as("zed"), body: {} });
+    expect(raw.status).toBe(404);
+  });
+});
+
 describe("quotas", () => {
   it("caps projects per user and frees the slot on delete", async () => {
     app = await startApp({ ...AUTH_ENV, MAX_PROJECTS_PER_USER: "2" }, { fakeAuth: true });

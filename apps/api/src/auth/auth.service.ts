@@ -12,13 +12,17 @@ import { RepositoryProvider } from "../repositories/repository.provider";
  */
 interface AuthInstance {
   handler(req: Request | globalThis.Request): Promise<globalThis.Response>;
-  api: { getSession(o: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string } } | null> };
+  api: {
+    getSession(o: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string; twoFactorEnabled?: boolean | null } } | null>;
+    deleteUser(o: { headers: Headers; body: { password: string }; asResponse: true }): Promise<globalThis.Response>;
+  };
 }
 
 export interface SessionUser {
   id: string;
   name: string;
   email: string;
+  twoFactorEnabled: boolean;
 }
 
 export const DEMO_ACTOR: Actor = { id: DEMO_USER_ID, kind: "demo", name: "Demo user" };
@@ -62,7 +66,7 @@ export class AuthService {
     const cfg = getConfig();
     // AUTH_ENABLED implies APP_MODE=postgres (enforced in config), so a pool always exists here.
     const pool = await this.repositories.pool();
-    const [{ betterAuth }, { toNodeHandler }] = await Promise.all([import("better-auth"), import("better-auth/node")]);
+    const [{ betterAuth }, { toNodeHandler }, { twoFactor }] = await Promise.all([import("better-auth"), import("better-auth/node"), import("better-auth/plugins")]);
     const origin = new URL(cfg.PUBLIC_URL as string).origin;
     const auth = betterAuth({
       appName: "Migration Rehearsal Studio",
@@ -80,12 +84,29 @@ export class AuthService {
         requireEmailVerification: false,
         autoSignIn: true,
       },
+      user: {
+        // Enabled so DELETE /api/me can use Better Auth's own password check and cleanup. The raw /api/auth/delete-user route
+        // is not exposed (it would accept a fresh session without the password): see app.setup.ts.
+        deleteUser: {
+          enabled: true,
+          // The password is verified before this runs. Everything the user owns hangs off projects (ON DELETE CASCADE).
+          beforeDelete: async (user: { id: string }) => {
+            await pool.query("DELETE FROM projects WHERE owner_id = $1", [user.id]);
+          },
+        },
+      },
+      plugins: [twoFactor({ issuer: "Migration Rehearsal Studio" })],
       session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
       rateLimit: {
         enabled: cfg.RATE_LIMIT_ENABLED,
         window: 60,
         max: cfg.RATE_LIMIT_AUTH_PER_MIN * 3,
-        customRules: { "/sign-in/email": { window: 60, max: cfg.RATE_LIMIT_AUTH_PER_MIN }, "/sign-up/email": { window: 60, max: Math.max(3, Math.floor(cfg.RATE_LIMIT_AUTH_PER_MIN / 2)) } },
+        customRules: { "/sign-in/email": { window: 60, max: cfg.RATE_LIMIT_AUTH_PER_MIN }, "/sign-up/email": { window: 60, max: Math.max(3, Math.floor(cfg.RATE_LIMIT_AUTH_PER_MIN / 2)) },
+          "/two-factor/verify-totp": { window: 60, max: 5 },
+          "/two-factor/verify-backup-code": { window: 60, max: 5 },
+          "/two-factor/enable": { window: 60, max: 5 },
+          "/two-factor/disable": { window: 60, max: 5 },
+        },
       },
       advanced: {
         // Ids are uuid so user.id can be stored directly in projects.owner_id (uuid).
@@ -116,7 +137,21 @@ export class AuthService {
     if (!headers["cookie"]) return null;
     const { auth } = await this.ready();
     const s = await auth.api.getSession({ headers: toHeaders(headers) }).catch(() => null);
-    return s ? { id: s.user.id, name: s.user.name, email: s.user.email } : null;
+    return s ? { id: s.user.id, name: s.user.name, email: s.user.email, twoFactorEnabled: s.user.twoFactorEnabled === true } : null;
+  }
+
+  /**
+   * Permanently deletes the signed-in user's account and everything they own. The password is always required (even for a fresh
+   * session). Returns the Set-Cookie headers that sign the browser out.
+   */
+  async deleteAccount(headers: IncomingHttpHeaders, password: string): Promise<string[]> {
+    const { auth } = await this.ready();
+    const res = await auth.api.deleteUser({ headers: toHeaders(headers), body: { password }, asResponse: true });
+    if (!res.ok) {
+      // Better Auth says INVALID_PASSWORD (400) for a wrong password; anything else is unexpected. Never echo its text.
+      throw new AppError(res.status === 400 ? "VALIDATION_FAILED" : "INTERNAL", res.status === 400 ? "The password is incorrect." : "The account could not be deleted.");
+    }
+    return res.headers.getSetCookie();
   }
 
   /** Resolves the Actor for a request. With auth off it is the demo actor; with auth on a session is required. */

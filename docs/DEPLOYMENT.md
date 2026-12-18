@@ -54,7 +54,7 @@ cp .env.compose.example .env && chmod 600 .env
 docker compose up -d --build                         # web, api, app-db; `migrate` runs once and must succeed first
 docker compose --profile rehearsal up -d --build     # + sandbox-db and the worker; also set ENABLE_DATABASE_REHEARSALS=true in .env
 docker compose ps                                    # all healthy?
-docker compose logs migrate                          # "applied 0001_init", "applied 0002_auth", "migrations up to date"
+docker compose logs migrate                          # "applied 0001_init", "0002_auth", "0003_two_factor", "migrations up to date"
 ```
 
 Then open `PUBLIC_URL`, create an account, import a schema. Put a TLS-terminating reverse proxy in front (the compose file publishes plain HTTP on loopback).

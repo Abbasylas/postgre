@@ -29,8 +29,9 @@ export class RateLimiter {
     return { read: c.RATE_LIMIT_READ_PER_MIN, write: c.RATE_LIMIT_WRITE_PER_MIN, heavy: c.RATE_LIMIT_HEAVY_PER_MIN, auth: c.RATE_LIMIT_AUTH_PER_MIN }[cls];
   }
 
-  hit(client: string, cls: LimitClass, now = Date.now()): LimitResult {
-    const limit = this.limitFor(cls);
+  hit(client: string, cls: LimitClass, opts: { factor?: number; now?: number } = {}): LimitResult {
+    const now = opts.now ?? Date.now();
+    const limit = this.limitFor(cls) * (opts.factor ?? 1);
     if (!getConfig().RATE_LIMIT_ENABLED) return { allowed: true, limit, remaining: limit, retryAfterSec: 0 };
     this.ensureSweeper();
     const key = `${cls}:${client}`;

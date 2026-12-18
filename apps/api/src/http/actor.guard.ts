@@ -4,7 +4,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { Actor } from "../actor";
 import { AuthService } from "../auth/auth.service";
 
-const PUBLIC = "mrs:public";
+export const PUBLIC = "mrs:public";
 /** Marks a route that needs no actor (health, static examples, stateless validation). */
 export const Public = () => SetMetadata(PUBLIC, true);
 
