@@ -8,11 +8,12 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
   return (
     <div className="studio-shell" data-density="studio">
       <style>{`
-        .studio-shell{display:grid;grid-template-columns:256px 1fr;min-height:100vh}
+        .studio-shell{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
         .studio-side{background:var(--surface);border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh}
         .studio-main{padding:20px clamp(16px,3vw,40px) 64px;max-width:1240px;width:100%;margin:0 auto}
+        .studio-main>div>*,.studio-main>div>*>*{min-width:0}
         .studio-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
-        @media (max-width:900px){.studio-shell{grid-template-columns:1fr}.studio-side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}.studio-side .mode{display:none}}
+        @media (max-width:900px){.studio-shell{grid-template-columns:minmax(0,1fr)}.studio-side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}.studio-side .mode{display:none}}
         @media (max-width:700px){.studio-side nav{overflow-x:auto;flex-wrap:nowrap!important}}
       `}</style>
       <aside className="studio-side" aria-label="Primary">

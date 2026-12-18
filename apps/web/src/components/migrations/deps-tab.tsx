@@ -32,9 +32,9 @@ export function DepsTab({ result }: { result: AnalysisResult }) {
       {d.invalidated.length > 0 && (
         <section className="card" aria-labelledby="inv">
           <h2 id="inv" className="h3" style={{ fontSize: 17 }}>Relationships this migration invalidates</h2>
-          <table className="t" style={{ marginTop: 8 }}><thead><tr><th>Stmt</th><th>From</th><th>To</th><th>Why</th></tr></thead><tbody>
+          <div className="scroll-x" style={{ marginTop: 8 }}><table className="t"><thead><tr><th>Stmt</th><th>From</th><th>To</th><th>Why</th></tr></thead><tbody>
             {d.invalidated.map((v, i) => <tr key={i}><td className="mono">#{v.stmt + 1}</td><td className="mono">{v.from}</td><td className="mono">{v.to}</td><td>{v.reason}</td></tr>)}
-          </tbody></table>
+          </tbody></table></div>
         </section>
       )}
     </div>

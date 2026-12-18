@@ -32,7 +32,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         <EmptyState title={q.q || q.environment || q.archived ? "No matching projects" : "No projects yet"} action={<NewProjectButton />}>Create a project, import its baseline schema, then add a migration to analyse. Nothing is executed against a database.</EmptyState>
       ) : (
         <>
-          <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(320px,1fr))", gap: 20, listStyle: "none", padding: 0 }}>
+          <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(320px,100%),1fr))", gap: 20, listStyle: "none", padding: 0 }}>
             {r.data.map((p) => (
               <li key={p.id}><Link href={`/projects/${p.id}`} className="card" style={{ display: "block", textDecoration: "none", height: "100%" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><h2 className="h3">{p.name}</h2><span className={`pill ${p.environment === "production" ? "soft" : ""}`}>{p.environment}</span></div>

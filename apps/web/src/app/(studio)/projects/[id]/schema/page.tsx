@@ -28,9 +28,9 @@ export default async function SchemaPage({ params }: { params: Promise<{ id: str
       </header>
       <SchemaMapClient model={model} />
       <section className="card" aria-labelledby="tl"><h2 id="tl" className="h3" style={{ fontSize: 17 }}>Tables</h2>
-        <table className="t" style={{ marginTop: 8 }}><thead><tr><th>Table</th><th>Columns</th><th>Foreign keys</th></tr></thead><tbody>
+        <div className="scroll-x" style={{ marginTop: 8 }}><table className="t"><thead><tr><th>Table</th><th>Columns</th><th>Foreign keys</th></tr></thead><tbody>
           {Object.entries(model.tables).map(([k, t]) => <tr key={k}><td className="mono">{k}</td><td>{t.columns.length}</td><td>{t.constraints.filter((c) => c.kind === "f").length}</td></tr>)}
-        </tbody></table></section>
+        </tbody></table></div></section>
     </div>
   );
 }

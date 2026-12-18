@@ -1,0 +1,36 @@
+# NOT STARTED by this repository's tooling. Run only after the owner authorizes database setup (docs/DATABASE.md).
+# Two PostgreSQL clusters on purpose: the application database and a separate rehearsal sandbox.
+# Credentials are read from the environment (.env, never committed). There are no defaults on purpose.
+services:
+  app-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: studio
+      POSTGRES_USER: ${APP_DB_USER:?set APP_DB_USER}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["app-db-data:/var/lib/postgresql/data"]
+  sandbox-db:
+    image: postgres:17
+    profiles: ["rehearsal"]
+    environment:
+      POSTGRES_USER: ${SANDBOX_DB_USER:?set SANDBOX_DB_USER}
+      POSTGRES_PASSWORD: ${SANDBOX_DB_PASSWORD:?set SANDBOX_DB_PASSWORD}
+    ports: ["127.0.0.1:5433:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]   # disposable by design
+    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=20"]
+  api:
+    build: { context: ., target: api }
+    profiles: ["app"]
+    environment:
+      APP_MODE: postgres
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      API_HOST: 0.0.0.0
+    depends_on: [app-db]
+  web:
+    build: { context: ., target: web, args: { API_URL: "http://api:4000" } }
+    profiles: ["app"]
+    ports: ["3000:3000"]
+    depends_on: [api]
+volumes:
+  app-db-data:

@@ -32,12 +32,12 @@ export default async function Home() {
           {dash.ok && <p className="faint" style={{ fontSize: 14 }}>Right now: {dash.data.totals.projects} projects · {dash.data.totals.migrations} migrations analysed by the real engine.</p>}
         </section>
         <section aria-labelledby="how"><h2 id="how" className="h2">How it works</h2>
-          <ol style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 16, listStyle: "none", padding: 0, marginTop: 16 }}>
+          <ol style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(220px,100%),1fr))", gap: 16, listStyle: "none", padding: 0, marginTop: 16 }}>
             {["Import the baseline schema", "Write or paste the migration", "Analyse, diff, simulate the rollout", "Export the report"].map((s, i) => <li key={s} className="card"><span className="mono faint">0{i + 1}</span><p style={{ fontWeight: 600, marginTop: 6 }}>{s}</p></li>)}
           </ol></section>
         <section className="dk" aria-labelledby="cap">
           <h2 id="cap" className="h2">What you get</h2>
-          <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 16, listStyle: "none", padding: 0, marginTop: 20 }}>
+          <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(260px,100%),1fr))", gap: 16, listStyle: "none", padding: 0, marginTop: 20 }}>
             {TILES.map((x) => <li key={x.t} style={{ border: "1px solid var(--dk-line)", borderRadius: 20, padding: 20 }}><strong>{x.t}</strong>{x.db && <span className="pill unknown" style={{ marginLeft: 8 }}>requires PostgreSQL</span>}<p className="faint" style={{ marginTop: 6 }}>{x.d}</p></li>)}
           </ul>
         </section>

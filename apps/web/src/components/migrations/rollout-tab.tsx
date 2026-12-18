@@ -137,7 +137,7 @@ function StageEditor({ migrationId, rollout, appVersions, statementCount, onSave
       <ol style={{ listStyle: "none", padding: 0, marginTop: 12, display: "grid", gap: 10 }}>
         {stages.map((s, i) => (
           <li key={i} className="sunken" style={{ padding: 12, display: "grid", gap: 10 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(140px,1fr) 90px 90px auto", gap: 8, alignItems: "end" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(min(140px,100%),1fr) 90px 90px auto", gap: 8, alignItems: "end" }}>
               <div className="field"><label htmlFor={`sl-${i}`}>Stage {i + 1} label</label><input id={`sl-${i}`} className="input" value={s.label} onChange={(e) => set(i, { label: e.target.value })} /></div>
               <div className="field"><label htmlFor={`sf-${i}`}>From stmt</label><input id={`sf-${i}`} className="input mono" inputMode="numeric" value={s.statements ? s.statements[0] + 1 : ""} onChange={(e) => { const n = Number(e.target.value); set(i, { statements: e.target.value === "" ? null : [Math.max(0, n - 1), Math.max(0, (s.statements?.[1] ?? n - 1))] }); }} /></div>
               <div className="field"><label htmlFor={`st-${i}`}>To stmt</label><input id={`st-${i}`} className="input mono" inputMode="numeric" value={s.statements ? s.statements[1] + 1 : ""} onChange={(e) => { const n = Number(e.target.value); set(i, { statements: e.target.value === "" ? null : [Math.max(0, (s.statements?.[0] ?? n - 1)), Math.max(0, n - 1)] }); }} /></div>

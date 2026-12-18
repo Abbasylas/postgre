@@ -22,10 +22,10 @@ export function RehearsalTab({ migrationId, result, mode, rehearsalsEnabled }: {
       </section>
       <section className="card" aria-labelledby="dbc">
         <h2 id="dbc" className="h3" style={{ fontSize: 17 }}>Checks that need a database</h2>
-        <table className="t" style={{ marginTop: 8 }}><thead><tr><th>Check</th><th>Status</th><th>Why</th></tr></thead><tbody>
+        <div className="scroll-x" style={{ marginTop: 8 }}><table className="t"><thead><tr><th>Check</th><th>Status</th><th>Why</th></tr></thead><tbody>
           {db.map((v) => <tr key={v.id}><td>{v.title}</td><td><span className="pill unknown">{v.status}</span></td><td className="muted">{v.details ?? "Requires a PostgreSQL rehearsal."}</td></tr>)}
           {db.length === 0 && <tr><td colSpan={3} className="muted">Analyse the migration to list them.</td></tr>}
-        </tbody></table>
+        </tbody></table></div>
       </section>
     </div>
   );

@@ -26,7 +26,7 @@ export default async function DashboardPage() {
         <Evidence kind="static_analysis" />
       </header>
 
-      <section aria-label="Totals" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 16 }}>
+      <section aria-label="Totals" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(200px,100%),1fr))", gap: 16 }}>
         {[
           ["Projects", d.totals.projects],
           ["Migrations", d.totals.migrations],
@@ -49,13 +49,13 @@ export default async function DashboardPage() {
         <p className="faint" style={{ marginTop: 14, fontSize: 13 }}>Heuristic — not a guarantee of safety. Scores summarise static findings; they are not predictions.</p>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", gap: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(340px,100%),1fr))", gap: 24 }}>
         <section className="card" aria-labelledby="att">
           <h2 id="att" className="h3">Needs attention</h2>
           {d.needsAttention.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>No analysed migration is in the high or critical band.</p> : (
-            <table className="t" style={{ marginTop: 12 }}><thead><tr><th>Migration</th><th>Project</th><th>Risk</th></tr></thead><tbody>
+            <div className="scroll-x" style={{ marginTop: 12 }}><table className="t"><thead><tr><th>Migration</th><th>Project</th><th>Risk</th></tr></thead><tbody>
               {d.needsAttention.map((m) => <tr key={m.id}><td><Link href={`/migrations/${m.id}`}><strong>{m.name}</strong></Link></td><td className="muted">{m.projectName}</td><td><BandPill band={m.band} score={m.score} /></td></tr>)}
-            </tbody></table>
+            </tbody></table></div>
           )}
         </section>
         <section className="card" aria-labelledby="act">
@@ -71,11 +71,11 @@ export default async function DashboardPage() {
       <section className="card" aria-labelledby="recent">
         <h2 id="recent" className="h3">Recent migrations</h2>
         {d.recentMigrations.length === 0 ? <div style={{ marginTop: 12 }}><EmptyState title="No migrations yet">Create a project, import its schema, then add a migration to analyse.</EmptyState></div> : (
-          <div className="scroll-x"><table className="t" style={{ marginTop: 12 }}><thead><tr><th>Migration</th><th>Project</th><th>Status</th><th>Findings</th><th>Rollback</th><th>Risk</th></tr></thead><tbody>
+          <div className="scroll-x"><div className="scroll-x" style={{ marginTop: 12 }}><table className="t"><thead><tr><th>Migration</th><th>Project</th><th>Status</th><th>Findings</th><th>Rollback</th><th>Risk</th></tr></thead><tbody>
             {d.recentMigrations.map((m) => (
               <tr key={m.id}><td><Link href={`/migrations/${m.id}`}><strong>{m.name}</strong></Link></td><td className="muted">{m.projectName}</td><td><span className="pill">{m.status.replace("_", " ")}</span></td><td className="mono">{m.findings}</td><td className="muted">{m.rollback ?? "—"}</td><td><BandPill band={m.band} score={m.score} /></td></tr>
             ))}
-          </tbody></table></div>
+          </tbody></table></div></div>
         )}
       </section>
 
