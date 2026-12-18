@@ -11,7 +11,7 @@ export type Loaded<T> = { ok: true; data: T; meta?: Record<string, unknown> } | 
  * Server Components read through the same HTTP API the browser uses (one code path, one set of tests).
  * 404 / malformed id → notFound(). Any other failure becomes a displayable error, never a stack trace.
  */
-export async function loadApi<T>(path: string): Promise<Loaded<T>> {
+export async function loadApi<T>(path: string, opts: { soft?: boolean } = {}): Promise<Loaded<T>> {
   let res: Response;
   try {
     res = await fetch(`${base()}/api${path}`, { cache: "no-store" });
@@ -26,7 +26,7 @@ export async function loadApi<T>(path: string): Promise<Loaded<T>> {
   }
   if (res.ok && json && "data" in json) return { ok: true, data: json.data as T, meta: json.meta };
   const code = json?.error?.code ?? "HTTP_ERROR";
-  if (code === "NOT_FOUND" || code === "VALIDATION_FAILED") notFound();
+  if (!opts.soft && (code === "NOT_FOUND" || code === "VALIDATION_FAILED")) notFound();
   return { ok: false, code, message: json?.error?.message ?? `The API responded with ${res.status}.` };
 }
 

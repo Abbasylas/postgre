@@ -4,7 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { RepositoryProvider } from "../repositories/repository.provider";
 import { runAnalysis } from "./run-analysis";
 import type { AnalysisRun, RolloutStage } from "@mrs/core/features/projects/types";
-import { limits, must } from "../common/utils";
+import { must } from "../common/utils";
 
 export type AnalysisPart = "diff" | "risks" | "dependencies" | "rollback" | "compat";
 

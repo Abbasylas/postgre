@@ -122,7 +122,7 @@ a { color: inherit; }
 .nav-item[aria-current="page"] .badge { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .tab { display: inline-flex; align-items: center; gap: 8px; height: var(--btn-h-sm); padding: 0 16px; border-radius: 999px; border: 1px solid transparent; background: transparent; font-weight: 600; font-size: 14px; color: var(--ink2); white-space: nowrap; }
 .tab:hover { background: var(--sunken); }
-.tab[aria-selected="true"] { background: var(--pill); color: #fff; }
+.tab[aria-selected="true"], .tab[aria-pressed="true"] { background: var(--pill); color: #fff; }
 
 .skip-link { position: absolute; left: -9999px; } .skip-link:focus { left: 12px; top: 12px; z-index: 100; background: var(--pri); color: var(--pri-ink); padding: 10px 16px; border-radius: 999px; }
 .scroll-x { overflow-x: auto; }
