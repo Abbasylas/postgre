@@ -1,6 +1,12 @@
 # Migration Rehearsal Studio — Implementation Plan
 
-Status: **Phase 1 (audit and architecture) complete.** Phases 2–8 are ready for implementation.
+Status: **Phases 1–4, 6 (static parts) and 7–8 complete; Phase 5 files written but not executed.**
+
+> **Architecture update (supersedes the single-Next.js layout described below).** The repository is a pnpm workspace:
+> `packages/core` (pure engine, `@mrs/core`), `apps/api` (NestJS) and `apps/web` (Next.js). The browser calls same-origin `/api/*`,
+> which Next rewrites to NestJS; there are no Next route handlers. Where this document says `src/server` or Next route handlers,
+> read the NestJS modules under `apps/api/src`. See `docs/ARCHITECTURE.md`.
+> Deferred until the owner authorizes database use: the Kysely/`pg` repositories, the rehearsal worker/queue/sandbox manager, Better Auth.
 Read `AGENTS.md` (guardrails) and `docs/DESIGN.md` (visual spec) before writing code.
 
 ---
