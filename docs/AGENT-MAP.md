@@ -28,6 +28,7 @@ Single source of truth for coding agents. Read it before grepping. Keep it curre
 | Server fetch to API | `apps/web/src/lib/server-api.ts`; browser fetch `lib/api.ts`; Better Auth calls `lib/auth-client.ts`; DTOs `lib/dto.ts` |
 | Auth UI | `apps/web/src/components/auth/{auth-form,google-button,account-security,sign-out}.tsx`, `app/(auth)/login/page.tsx`, `app/(studio)/settings/page.tsx` |
 | Pages | `apps/web/src/app/`: `/`, `(studio)/dashboard|projects|projects/[id]|projects/[id]/schema|settings`, `(workbench)/migrations/[id]` (tabs: SQL, Findings, Diff, Schema map, Dependencies, Rollout, Rollback, Rehearsal, Report) |
+| First-deploy checklist for the owner | `BEFORE-FIRST-DEPLOY.md` |
 | Docker / deploy | `docker-compose.yml`, `Dockerfile`, `docker/sandbox/*`, `docs/DEPLOYMENT.md` (never started in this env) |
 | Design tokens | `apps/web/src/app/globals.css`, spec `docs/DESIGN.md` |
 
