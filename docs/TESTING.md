@@ -6,5 +6,9 @@
 | API | `pnpm --filter @mrs/api test` | Repository contract (memory implementation) and the HTTP API via supertest on a fresh Nest app per test |
 | E2E | `pnpm build && pnpm test:e2e` | Playwright at 1440 / 834 / 390: workbench tabs, project + schema import + migration flow, rollout editor, report exports, internal link check, invalid and unsupported SQL, destructive migration, API failure, 404, no horizontal scroll, axe accessibility in light and dark, skip link |
 
-A future Postgres repository must pass `apps/api/tests/integration/repositories.contract.ts`. No test needs a database. Tests assert behaviour; none are skipped.
+| Database (opt-in) | `pnpm --filter @mrs/api test:postgres` | The Postgres repositories against `repositories.contract.ts`, and the rehearsal executor, queue and worker against a separate sandbox cluster: SQLSTATE capture, statement timeout (57014), refusals, cancellation, divergence reporting, no leftover `mrs_reh_*` databases |
+
+Every repository implementation must pass `apps/api/tests/integration/repositories.contract.ts`. **The default commands need no database.** The database suite needs
+`TEST_DATABASE_URL` (name must end in `_test`: it truncates tables) and `TEST_SANDBOX_URL`, and is excluded from `pnpm test`. Tests assert behaviour; none are skipped.
+Last verified result on throwaway PostgreSQL 16: 36/36 (14 contract + 22 rehearsal/worker); default suites: core 52, API 32; e2e 21.
 The e2e suite uses the sandbox's pre-installed Chromium and `--trace off`.

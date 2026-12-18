@@ -18,7 +18,7 @@ Mutations require same-origin (or no `Origin`). Lists accept `page`, `pageSize`,
 | `GET /migrations/:id/analysis` (+ `/diff`, `/risks`, `/dependencies`, `/rollback`, `/compat`) | Latest run or parts; `meta.stale` when the SQL or baseline changed |
 | `GET /migrations/:id/report?format=html\|sql\|json` | Exports (HTML is print-styled) |
 | `POST /sql/validate` (public) | Parse-only validation with line/column |
-| `POST /migrations/:id/rehearse`, `GET /migrations/:id/rehearsals`, `GET /rehearsals/:id`, `POST /rehearsals/:id/cancel` | Always `503 REHEARSAL_UNAVAILABLE` for now |
+| `POST /migrations/:id/rehearse`, `GET /migrations/:id/rehearsals`, `GET /rehearsals/:id`, `POST /rehearsals/:id/cancel` | `rehearse` returns `202` and queues a run when rehearsals are enabled (`503 REHEARSAL_UNAVAILABLE` otherwise; `422 REHEARSAL_REFUSED` with `details.violations` when the policy refuses the SQL). The API never executes SQL; the worker does. Results (measured durations, locks first taken, SQLSTATE, comparison with the static prediction) are on the run |
 
-Error codes: `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN_ORIGIN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `VALIDATION_FAILED` (422), `PARSE_ERROR` (422),
+Error codes: `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN_ORIGIN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `VALIDATION_FAILED` (422), `PARSE_ERROR` (422), `REHEARSAL_REFUSED` (422),
 `DATABASE_UNAVAILABLE` (503), `REHEARSAL_UNAVAILABLE` (503), `INTERNAL`.

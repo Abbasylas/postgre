@@ -32,7 +32,7 @@ pnpm test:e2e     # Playwright; run `pnpm build` first. Uses ports 4000 and 3100
 | `packages/core` | Pure domain logic: parser wrapper, schema model, statement handlers, rules, diff, dependencies, rollback, rollout simulation, reports, fixtures. No I/O, no frameworks. |
 | `apps/api` | NestJS: controllers → services → repositories. Demo (in-memory) repositories; Postgres mode reports `DATABASE_UNAVAILABLE`. |
 | `apps/web` | Next.js UI. The browser calls same-origin `/api/*`; Next rewrites it to NestJS. |
-| `database/` | SQL for the future Postgres mode. **Never executed by this repository's tooling.** |
+| `database/` | Migrations (verified on a throwaway PG16), a demo seed and read-only introspection SQL (the last two not executed). See `docs/DATABASE.md`. |
 | `docs/` | `DESIGN.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md`, `SECURITY.md`, `TESTING.md`, `LIMITATIONS.md`. |
 
 See `PLAN.md` for decisions and phases, and `AGENTS.md` for the rules agents must follow.

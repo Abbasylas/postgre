@@ -30,3 +30,11 @@ USER node
 ENV NODE_ENV=production
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@mrs/web", "start"]
+
+FROM node:22-slim AS worker
+RUN corepack enable
+WORKDIR /repo
+COPY --from=base /repo /repo
+USER node
+ENV NODE_ENV=production
+CMD ["node", "apps/api/dist/rehearsal/main.js"]

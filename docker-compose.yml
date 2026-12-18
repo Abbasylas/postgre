@@ -1,4 +1,4 @@
-# NOT STARTED by this repository's tooling. Run only after the owner authorizes database setup (docs/DATABASE.md).
+# Not executed by this repository's tooling (no Docker in the verification environment). See docs/DATABASE.md.
 # Two PostgreSQL clusters on purpose: the application database and a separate rehearsal sandbox.
 # Credentials are read from the environment (.env, never committed). There are no defaults on purpose.
 services:
@@ -27,6 +27,15 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       API_HOST: 0.0.0.0
     depends_on: [app-db]
+  worker:
+    build: { context: ., target: worker }
+    profiles: ["rehearsal"]
+    environment:
+      APP_MODE: postgres
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REHEARSAL_DATABASE_URL: ${REHEARSAL_DATABASE_URL:?set REHEARSAL_DATABASE_URL}
+      ENABLE_DATABASE_REHEARSALS: "true"
+    depends_on: [app-db, sandbox-db]
   web:
     build: { context: ., target: web, args: { API_URL: "http://api:4000" } }
     profiles: ["app"]

@@ -19,5 +19,6 @@ Server Components ────────────────────�
   A statement is `applied`, `unsupported` or `error`; unsupported statements produce an explicit *indeterminate* finding and are never treated as safe.
 - **Web:** server pages read through the same HTTP API as the browser (`loadApi`); mutations use `api()` + `useAction()`.
   The workbench is a tabbed client component with a status rail. The schema map (React Flow + ELK) and the SQL editor (CodeMirror 6) are dynamically imported.
-- **Rehearsal (not enabled):** `packages/core/src/features/rehearsal/sql-policy.ts` statically refuses scripts that could escape a sandbox.
-  The worker, queue and sandbox manager are deliberately not implemented until database use is authorized.
+- **Rehearsal (opt-in):** `packages/core/src/features/rehearsal/sql-policy.ts` statically refuses scripts that could escape a sandbox.
+  The API only validates and enqueues (`REHEARSAL_UNAVAILABLE` unless enabled). `apps/api/src/rehearsal/` holds the queue, executor and worker, a separate
+  process against a separate sandbox cluster. Results are stored in `rehearsal_runs.result` and compared with the static prediction.
