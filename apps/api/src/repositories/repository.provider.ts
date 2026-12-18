@@ -1,8 +1,9 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { getConfig } from "../config";
 import { AppError } from "../http/errors";
 import { createMemoryRepositories } from "./memory";
 import { seedDemoData } from "./demo-seed";
+import { connectPostgres, type PostgresHandle } from "./postgres";
 import type { Repositories } from "./types";
 
 /**
@@ -14,8 +15,13 @@ import type { Repositories } from "./types";
  * /api/health) starts even when the database is missing, and data routes then report the failure.
  */
 @Injectable()
-export class RepositoryProvider {
+export class RepositoryProvider implements OnModuleDestroy {
   private pending?: Promise<Repositories>;
+  private handle?: PostgresHandle;
+
+  async onModuleDestroy(): Promise<void> {
+    await this.handle?.close();
+  }
 
   get(): Promise<Repositories> {
     if (!this.pending) {
@@ -36,8 +42,8 @@ export class RepositoryProvider {
     const cfg = getConfig();
     if (cfg.APP_MODE === "postgres") {
       if (!cfg.DATABASE_URL) throw new AppError("DATABASE_UNAVAILABLE", "APP_MODE=postgres requires DATABASE_URL. The app does not fall back to demo data.");
-      // The PostgreSQL repositories are prepared but not enabled until database work is authorized.
-      throw new AppError("DATABASE_UNAVAILABLE", "The PostgreSQL repositories are not enabled in this build. The app does not fall back to demo data.");
+      this.handle = await connectPostgres(cfg.DATABASE_URL);
+      return this.handle.repos;
     }
     const repos = createMemoryRepositories();
     await seedDemoData(repos);
