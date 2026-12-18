@@ -15,7 +15,6 @@ const schema = z.object({
   DATABASE_URL: z.string().optional(),
   REHEARSAL_DATABASE_URL: z.string().optional(),
   ENABLE_DATABASE_REHEARSALS: bool,
-  ENABLE_SCHEMA_INTROSPECTION: bool,
   AUTH_ENABLED: bool,
   BETTER_AUTH_SECRET: z.string().optional(),
   /** Public origin of the site (e.g. https://studio.example.com). Required with AUTH_ENABLED: Better Auth checks Origin against it. */
@@ -102,7 +101,6 @@ export interface PublicFlags {
   mode: "demo" | "postgres";
   /** Rehearsals need postgres mode, the flag and a sandbox URL. Never true in demo mode. */
   rehearsalsEnabled: boolean;
-  introspectionEnabled: boolean;
   authEnabled: boolean;
   limits: { maxSqlBytes: number; maxStatements: number };
   /** Whether visitors can create accounts (only meaningful with authEnabled). */
@@ -116,7 +114,6 @@ export function flags(): PublicFlags {
   return {
     mode: c.APP_MODE,
     rehearsalsEnabled: c.APP_MODE === "postgres" && c.ENABLE_DATABASE_REHEARSALS && Boolean(c.REHEARSAL_DATABASE_URL),
-    introspectionEnabled: c.APP_MODE === "postgres" && c.ENABLE_SCHEMA_INTROSPECTION,
     authEnabled: c.AUTH_ENABLED,
     limits: { maxSqlBytes: c.MAX_SQL_BYTES, maxStatements: c.MAX_STATEMENTS },
     signupEnabled: c.AUTH_ENABLED && c.AUTH_ALLOW_SIGNUP,

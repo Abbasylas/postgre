@@ -1,6 +1,6 @@
 # AGENTS.md — rules for coding agents working in this repository
 
-Read `PLAN.md` (architecture, decisions and phases) and `docs/DESIGN.md` (visual spec) before changing code.
+Read `docs/AGENT-MAP.md` first (decisions, where things live, test commands, change log; update it with every behaviour change). Then `PLAN.md` (architecture, decisions and phases) and `docs/DESIGN.md` (visual spec) before changing code.
 
 ## Hard rules (until the user explicitly authorizes otherwise, in their own message)
 

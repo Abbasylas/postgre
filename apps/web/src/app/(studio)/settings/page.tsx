@@ -15,7 +15,7 @@ export default async function Settings() {
   const account = me.ok && me.data.authEnabled ? me.data.user : null;
   const rows: [string, string][] = [
     ["Mode", d.mode], ["Database", d.database], ["Database rehearsals", d.flags.rehearsalsEnabled ? "enabled" : "disabled"],
-    ["Schema introspection", d.flags.introspectionEnabled ? "enabled" : "disabled"], ["Authentication", d.flags.authEnabled ? "enabled" : "disabled (single demo actor)"],
+    ["Authentication", d.flags.authEnabled ? "enabled" : "disabled (single demo actor)"],
     ["Max SQL size", `${d.limits.maxSqlBytes.toLocaleString()} bytes`], ["Max statements", String(d.limits.maxStatements)],
   ];
   return (

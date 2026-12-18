@@ -8,7 +8,6 @@ Postgres mode, the migration runner and the rehearsal worker exist and were veri
 | `database/migrations/0001_init.sql` | Application schema (projects, snapshots, migrations, immutable versions, app versions, analysis runs, rehearsal runs, activity) |
 | `database/migrations/0002_auth_placeholder.sql` | Placeholder: Better Auth generates its own tables |
 | `database/seeds/demo_seed.sql` | Optional sample row for Postgres mode (demo mode needs no seed) |
-| `database/introspection/schema_introspection.sql` | Read-only catalog queries for the optional introspection feature |
 | `docker-compose.yml`, `Dockerfile` | Two clusters (application and a separate disposable rehearsal sandbox) and the two app processes |
 
 ## Verification status (what was and was not run)
@@ -21,7 +20,7 @@ Postgres mode, the migration runner and the rehearsal worker exist and were veri
 | `APP_MODE=postgres` end to end (API + worker + web in a browser) | Verified: passed rehearsal, policy refusal, no leftover databases |
 | Wrong password / unmigrated DB / unreachable host | `503 DATABASE_UNAVAILABLE`; `/api/health` stays up; nothing leaked |
 | `docker-compose.yml`, `Dockerfile` | `docker compose config` validates (base and `rehearsal` profile). **Never built or started** (no Docker daemon here); see `DEPLOYMENT.md` |
-| `database/seeds/demo_seed.sql`, `database/introspection/schema_introspection.sql` | Executed on the throwaway PG16 (seed is idempotent and visible to the demo actor; every introspection query runs in a `READ ONLY` transaction and describes the real schema). Introspection was not wired into the app: `ENABLE_SCHEMA_INTROSPECTION` still has no feature behind it |
+| `database/seeds/demo_seed.sql` | Executed on the throwaway PG16 (idempotent, visible to the demo actor). The live-introspection feature was removed on purpose (see `LIMITATIONS.md`) |
 | Better Auth sign-up / sign-in / sign-out, account deletion and TOTP two-step verification against PostgreSQL | Verified (12 tests). Better Auth's own `migrate` command is never used |
 | `docker/sandbox/init-sandbox.sql` (restricted role and limits) | Applied to a fresh throwaway cluster; the 22 rehearsal tests pass under it; temp-file cap, connection cap and "cannot raise limits" confirmed |
 

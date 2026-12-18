@@ -21,7 +21,7 @@ export interface Project {
   updatedAt: string;
 }
 
-export type SnapshotSource = "paste" | "upload" | "example" | "introspection";
+export type SnapshotSource = "paste" | "upload" | "example";
 
 export interface SchemaSnapshot {
   id: string;

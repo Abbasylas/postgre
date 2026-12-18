@@ -18,7 +18,7 @@ export class HealthController {
       version: "1.0.0",
       mode: f.mode,
       database: f.mode === "demo" ? "not configured (demo mode)" : cfg.DATABASE_URL ? "configured (not checked here)" : "missing DATABASE_URL",
-      flags: { rehearsalsEnabled: f.rehearsalsEnabled, introspectionEnabled: f.introspectionEnabled, authEnabled: f.authEnabled },
+      flags: { rehearsalsEnabled: f.rehearsalsEnabled, authEnabled: f.authEnabled },
       limits: f.limits,
       demoNotice: f.mode === "demo" ? "Demo mode: data lives in memory and resets when the server restarts." : null,
     });

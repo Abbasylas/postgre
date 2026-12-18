@@ -6,7 +6,7 @@ import { DEMO_ACTOR } from "../../src/auth/auth.service";
 import { connectPostgres, type PostgresHandle } from "../../src/repositories/postgres";
 
 /**
- * Executes the two optional SQL files under database/ against a REAL PostgreSQL database (only via `pnpm test:postgres`).
+ * Executes the optional seed SQL under database/ against a REAL PostgreSQL database (only via `pnpm test:postgres`).
  * Needs TEST_DATABASE_URL (name must end in `_test`) that has been migrated with `db:migrate`.
  */
 const url = process.env.TEST_DATABASE_URL;
@@ -45,46 +45,5 @@ describe("database/seeds/demo_seed.sql", () => {
     // another user does not see the demo owner's row
     const other = await handle.repos.projects.list({ id: "00000000-0000-4000-8000-0000000000aa", kind: "user", name: "x" }, { page: 1, pageSize: 10 });
     expect(other.items).toHaveLength(0);
-  });
-});
-
-describe("database/introspection/schema_introspection.sql", () => {
-  const file = "introspection/schema_introspection.sql";
-
-  it("only reads: no write or DDL keywords appear in any statement", () => {
-    for (const s of statements(file)) expect(s).not.toMatch(/\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|vacuum|analyze)\b/i);
-  });
-
-  it("every query runs inside a READ ONLY transaction and describes the real schema", async () => {
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN READ ONLY");
-      const out = [];
-      for (const s of statements(file)) out.push(await client.query(s));
-      const [tables, constraints, indexes, views, sizes] = out;
-      await client.query("ROLLBACK");
-      expect(tables?.rows.some((r) => r.table === "projects" && r.column === "owner_id" && r.type === "uuid" && r.nullable === false)).toBe(true);
-      expect(tables?.rows.some((r) => r.schema === "public" && r.table === "migration_versions")).toBe(true);
-      expect(constraints?.rows.some((r) => r.table === "projects" && r.contype === "p")).toBe(true);
-      expect(indexes?.rows.some((r) => r.indexname === "projects_owner_name_uq")).toBe(true);
-      expect(views?.rows).toBeInstanceOf(Array);
-      const projects = sizes?.rows.find((r) => r.table === "projects");
-      expect(Number(projects?.total_bytes)).toBeGreaterThan(0); // pg returns bigint as a string
-      // estimates are never negative: unanalysed tables report unknown (null), not -1 and not 0
-      for (const r of sizes?.rows ?? []) expect(r.estimated_rows === null || Number(r.estimated_rows) >= 0).toBe(true);
-    } finally {
-      client.release();
-    }
-  });
-
-  it("refuses writes if someone tampers with the session mode", async () => {
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN READ ONLY");
-      await expect(client.query("create table should_not_exist (id int)")).rejects.toThrow(/read-only/i);
-      await client.query("ROLLBACK");
-    } finally {
-      client.release();
-    }
   });
 });

@@ -37,7 +37,7 @@ export interface HealthDto {
   status: string;
   mode: "demo" | "postgres";
   database: string;
-  flags: { rehearsalsEnabled: boolean; introspectionEnabled: boolean; authEnabled: boolean };
+  flags: { rehearsalsEnabled: boolean; authEnabled: boolean };
   limits: { maxSqlBytes: number; maxStatements: number };
   demoNotice: string | null;
 }
