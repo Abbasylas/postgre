@@ -1,45 +1,185 @@
-# Not executed by this repository's tooling (no Docker in the verification environment). See docs/DATABASE.md.
-# Two PostgreSQL clusters on purpose: the application database and a separate rehearsal sandbox.
-# Credentials are read from the environment (.env, never committed). There are no defaults on purpose.
+# Production-shaped stack. Not run by this repository's tooling: read docs/DEPLOYMENT.md, copy .env.compose.example to .env, then
+#   docker compose up -d --build                       # web + api + app-db (+ one-shot migrate)
+#   docker compose --profile rehearsal up -d --build   # additionally the sandbox cluster and the rehearsal worker
+#
+# NETWORK ISOLATION (the point of this file)
+#   edge     the only network with a route to the outside. Only `web` is on it (and publishes one port).
+#   backend  internal:true  -> no route out. web, api, app-db, migrate, worker.
+#   sandbox  internal:true  -> no route out. worker and sandbox-db ONLY.
+#   `sandbox-db`, which executes untrusted migration SQL, cannot reach the app database, the API or the internet.
+#   Only `worker` is on both backend and sandbox, and the worker never executes user SQL itself.
+#   `api` and `app-db` publish no ports at all.
+#
+# RESOURCE LIMITS: every service has memory, CPU and pid limits; containers drop all capabilities, forbid privilege
+# escalation and use a read-only root filesystem with small tmpfs scratch areas.
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  ulimits: { nofile: { soft: 4096, hard: 4096 } }
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+# Postgres images start as root to fix ownership, then drop to the postgres user: they need these few capabilities.
+x-postgres-caps: &postgres-caps
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+
 services:
   app-db:
-    image: postgres:17
+    <<: [*hardened, *postgres-caps]
+    image: postgres:16
     environment:
       POSTGRES_DB: studio
-      POSTGRES_USER: ${APP_DB_USER:?set APP_DB_USER}
-      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
-    ports: ["127.0.0.1:5432:5432"]
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    command: ["postgres", "-c", "max_connections=40", "-c", "shared_buffers=256MB", "-c", "idle_in_transaction_session_timeout=60000", "-c", "log_min_duration_statement=1000"]
     volumes: ["app-db-data:/var/lib/postgresql/data"]
-  sandbox-db:
-    image: postgres:17
-    profiles: ["rehearsal"]
-    environment:
-      POSTGRES_USER: ${SANDBOX_DB_USER:?set SANDBOX_DB_USER}
-      POSTGRES_PASSWORD: ${SANDBOX_DB_PASSWORD:?set SANDBOX_DB_PASSWORD}
-    ports: ["127.0.0.1:5433:5432"]
-    tmpfs: ["/var/lib/postgresql/data"]   # disposable by design
-    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=20"]
-  api:
+    tmpfs: ["/run/postgresql", "/tmp"]
+    networks: [backend]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 200
+    shm_size: 128m
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U studio -d studio"], interval: 5s, timeout: 3s, retries: 20 }
+
+  migrate:
+    <<: *hardened
     build: { context: ., target: api }
-    profiles: ["app"]
+    restart: "no"
+    command: ["node", "apps/api/dist/db/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://studio:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@app-db:5432/studio
+    depends_on: { app-db: { condition: service_healthy } }
+    networks: [backend]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+
+  api:
+    <<: *hardened
+    build: { context: ., target: api }
     environment:
       APP_MODE: postgres
-      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      DATABASE_URL: postgres://studio:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@app-db:5432/studio
+      AUTH_ENABLED: "true"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      AUTH_ALLOW_SIGNUP: ${AUTH_ALLOW_SIGNUP:-true}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       API_HOST: 0.0.0.0
-    depends_on: [app-db]
+      ENABLE_DATABASE_REHEARSALS: ${ENABLE_DATABASE_REHEARSALS:-false}
+      # The API only queues jobs: it never receives the sandbox URL or password. A non-empty marker is enough for it to report
+      # rehearsals as available; only `worker` holds the real REHEARSAL_DATABASE_URL.
+      REHEARSAL_DATABASE_URL: ${ENABLE_DATABASE_REHEARSALS:+held-by-worker-only}
+      RATE_LIMIT_READ_PER_MIN: ${RATE_LIMIT_READ_PER_MIN:-300}
+      RATE_LIMIT_WRITE_PER_MIN: ${RATE_LIMIT_WRITE_PER_MIN:-60}
+      RATE_LIMIT_HEAVY_PER_MIN: ${RATE_LIMIT_HEAVY_PER_MIN:-12}
+      RATE_LIMIT_AUTH_PER_MIN: ${RATE_LIMIT_AUTH_PER_MIN:-10}
+      MAX_PROJECTS_PER_USER: ${MAX_PROJECTS_PER_USER:-50}
+      REHEARSAL_MAX_ACTIVE_PER_USER: ${REHEARSAL_MAX_ACTIVE_PER_USER:-2}
+    depends_on:
+      app-db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [backend]
+    tmpfs: ["/tmp:size=16m"]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 15s
+
+  web:
+    <<: *hardened
+    build: { context: ., target: web, args: { API_URL: "http://api:4000" } }
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"]
+    depends_on: { api: { condition: service_healthy } }
+    networks: [edge, backend]
+    tmpfs: ["/tmp:size=16m", "/repo/apps/web/.next/cache:size=64m,uid=1000,gid=1000,mode=0700"]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 20s
+
+  # ---- database rehearsals (opt-in: --profile rehearsal) -------------------------------------------------------------
+  sandbox-db:
+    <<: [*hardened, *postgres-caps]
+    profiles: [rehearsal]
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sandbox_admin
+      POSTGRES_PASSWORD: ${SANDBOX_ADMIN_PASSWORD:?set SANDBOX_ADMIN_PASSWORD in .env}
+      SANDBOX_REHEARSAL_PASSWORD: ${SANDBOX_REHEARSAL_PASSWORD:?set SANDBOX_REHEARSAL_PASSWORD in .env}
+      SANDBOX_REHEARSAL_USER: rehearsal
+    command:
+      - postgres
+      - -c
+      - max_connections=24
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - max_worker_processes=4
+      - -c
+      - max_parallel_workers=0
+      - -c
+      - max_locks_per_transaction=128
+      - -c
+      - log_statement=none
+    volumes:
+      - ./docker/sandbox/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./docker/sandbox/init-sandbox.sql:/docker/init-sandbox.sql:ro
+    # Disposable by design: data lives in RAM, capped, and vanishes with the container. The cap is also the disk quota.
+    tmpfs: ["/var/lib/postgresql/data:size=512m", "/run/postgresql", "/tmp:size=64m"]
+    networks: [sandbox]
+    mem_limit: 1280m   # 512m of tmpfs data + working memory
+    cpus: 1.5
+    pids_limit: 128
+    shm_size: 128m
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U sandbox_admin -d postgres"], interval: 5s, timeout: 3s, retries: 20 }
+
   worker:
+    <<: *hardened
+    profiles: [rehearsal]
     build: { context: ., target: worker }
-    profiles: ["rehearsal"]
     environment:
       APP_MODE: postgres
-      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      REHEARSAL_DATABASE_URL: ${REHEARSAL_DATABASE_URL:?set REHEARSAL_DATABASE_URL}
+      DATABASE_URL: postgres://studio:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@app-db:5432/studio
+      REHEARSAL_DATABASE_URL: postgres://rehearsal:${SANDBOX_REHEARSAL_PASSWORD:?set SANDBOX_REHEARSAL_PASSWORD in .env}@sandbox-db:5432/postgres
       ENABLE_DATABASE_REHEARSALS: "true"
-    depends_on: [app-db, sandbox-db]
-  web:
-    build: { context: ., target: web, args: { API_URL: "http://api:4000" } }
-    profiles: ["app"]
-    ports: ["3000:3000"]
-    depends_on: [api]
+      REHEARSAL_STATEMENT_TIMEOUT_MS: ${REHEARSAL_STATEMENT_TIMEOUT_MS:-30000}
+      REHEARSAL_LOCK_TIMEOUT_MS: ${REHEARSAL_LOCK_TIMEOUT_MS:-5000}
+    depends_on:
+      app-db: { condition: service_healthy }
+      sandbox-db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [backend, sandbox]
+    tmpfs: ["/tmp:size=16m"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+
+networks:
+  edge: {}
+  backend: { internal: true }
+  sandbox: { internal: true }
+
 volumes:
   app-db-data:

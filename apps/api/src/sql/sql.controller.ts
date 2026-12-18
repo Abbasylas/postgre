@@ -1,3 +1,4 @@
+import { RateLimit } from "../rate-limit/rate-limit.guard";
 import { Body, Controller, HttpCode, Inject, Post } from "@nestjs/common";
 import type { z } from "zod";
 import { Public } from "../http/actor.guard";
@@ -12,6 +13,7 @@ export class SqlController {
 
   /** Parse-only check for editor feedback. Nothing is stored and no SQL is executed. */
   @Public()
+  @RateLimit("heavy")
   @Post("validate")
   @HttpCode(200)
   async validate(@Body(new ZodPipe(sqlValidateBody)) b: z.output<typeof sqlValidateBody>) {

@@ -1,3 +1,4 @@
+import { RateLimit } from "../rate-limit/rate-limit.guard";
 import { Body, Controller, Get, Inject, Param, Post } from "@nestjs/common";
 import type { z } from "zod";
 import type { Actor } from "../actor";
@@ -30,6 +31,7 @@ export class SchemasController {
     return ok(await this.svc.listSnapshots(actor, id));
   }
 
+  @RateLimit("heavy")
   @Post("projects/:id/schemas")
   async create(@CurrentActor() actor: Actor, @Param("id", uuidPipe) id: string, @Body(new ZodPipe(snapshotCreate)) b: z.output<typeof snapshotCreate>) {
     const body = b.source === "example" ? b : { source: b.source, sql: b.sql };

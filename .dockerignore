@@ -1,0 +1,16 @@
+.git
+**/node_modules
+**/.next
+**/dist
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.env
+.env.*
+!.env.example
+!.env.compose.example
+*.pem
+*.key
+*.log
+docker-compose*.yml
+.claude

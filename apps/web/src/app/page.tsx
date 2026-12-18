@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/shared/icons";
 import { PrimaryLink } from "@/components/shared/ui";
-import type { DashboardDto } from "@/lib/dto";
+import type { DashboardDto, MeDto } from "@/lib/dto";
 import { loadApi } from "@/lib/server-api";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +16,22 @@ const TILES: { t: string; d: string; db?: boolean }[] = [
 ];
 
 export default async function Home() {
-  const dash = await loadApi<DashboardDto>("/dashboard", { soft: true });
+  const me = await loadApi<MeDto>("/me", { soft: true });
+  const signedOut = me.ok && me.data.authEnabled && !me.data.user;
+  const dash = signedOut ? null : await loadApi<DashboardDto>("/dashboard", { soft: true });
   return (
     <div data-density="studio">
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px clamp(16px,4vw,48px)" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", fontWeight: 700 }}><Logo /> Rehearsal Studio</Link>
-        <nav aria-label="Main" style={{ display: "flex", gap: 12 }}><Link className="sbtn" href="/projects">Projects</Link><Link className="pbtn noarrow" href="/dashboard">Open studio</Link></nav>
+        <nav aria-label="Main" style={{ display: "flex", gap: 12 }}>{signedOut ? <Link className="pbtn noarrow" href="/login">Sign in</Link> : <><Link className="sbtn" href="/projects">Projects</Link><Link className="pbtn noarrow" href="/dashboard">Open studio</Link></>}</nav>
       </header>
       <main id="main" style={{ maxWidth: 1120, margin: "0 auto", padding: "40px clamp(16px,4vw,48px) 80px", display: "grid", gap: 56 }}>
         <section style={{ display: "grid", gap: 20, maxWidth: 760 }}>
           <p className="eyebrow">PostgreSQL migrations</p>
           <h1 className="h1">Rehearse the migration before production does.</h1>
           <p className="muted" style={{ fontSize: 18 }}>Paste a migration and a baseline schema. See the locks it would take, what it would break, which release of your app fails at which rollout stage, and how to back out.</p>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><PrimaryLink href="/projects">Start with the demo project</PrimaryLink><Link className="sbtn" href="/dashboard">Dashboard</Link></div>
-          {dash.ok && <p className="faint" style={{ fontSize: 14 }}>Right now: {dash.data.totals.projects} projects · {dash.data.totals.migrations} migrations analysed by the real engine.</p>}
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{signedOut ? <PrimaryLink href="/login">Sign in to start</PrimaryLink> : <><PrimaryLink href="/projects">{me.ok && me.data.authEnabled ? "Open your projects" : "Start with the demo project"}</PrimaryLink><Link className="sbtn" href="/dashboard">Dashboard</Link></>}</div>
+          {dash?.ok && <p className="faint" style={{ fontSize: 14 }}>Right now: {dash.data.totals.projects} projects · {dash.data.totals.migrations} migrations analysed by the real engine.</p>}
         </section>
         <section aria-labelledby="how"><h2 id="how" className="h2">How it works</h2>
           <ol style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(220px,100%),1fr))", gap: 16, listStyle: "none", padding: 0, marginTop: 16 }}>

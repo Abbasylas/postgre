@@ -290,6 +290,9 @@ export function createMemoryRepositories(store: Store = newStore()): Repositorie
         store.rehearsals.set(r.id, r);
         return c(r);
       },
+      async countActive(a) {
+        return [...store.rehearsals.values()].filter((r) => r.requestedBy === a.id && (r.status === "queued" || r.status === "running")).length;
+      },
       async listForMigration(a, migrationId) {
         if (!migration(a, migrationId)) return null;
         const vids = new Set([...store.versions.values()].filter((v) => v.migrationId === migrationId).map((v) => v.id));

@@ -1,3 +1,4 @@
+import { RateLimit } from "../rate-limit/rate-limit.guard";
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import type { Actor } from "../actor";
@@ -14,6 +15,7 @@ export class AnalysisController {
   constructor(@Inject(AnalysisService) private readonly svc: AnalysisService) {}
 
   /** Synchronous: the analysis is pure CPU and bounded by the SQL size limits. The SQL is parsed, never executed. */
+  @RateLimit("heavy")
   @Post("analyze")
   @HttpCode(200)
   async analyze(@CurrentActor() actor: Actor, @Param("id", uuidPipe) id: string, @Body(new ZodPipe(analyzeBody)) b: z.output<typeof analyzeBody>) {

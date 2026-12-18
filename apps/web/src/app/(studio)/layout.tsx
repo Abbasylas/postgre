@@ -1,10 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { SignOutButton } from "@/components/auth/sign-out";
+import type { MeDto } from "@/lib/dto";
+import { loadApi } from "@/lib/server-api";
 import { Logo, Icon } from "@/components/shared/icons";
 import { ModeBox } from "@/components/shared/mode-box";
 import { NavLink } from "@/components/shared/nav-link";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
-export default function StudioLayout({ children }: { children: React.ReactNode }) {
+export default async function StudioLayout({ children }: { children: React.ReactNode }) {
+  // One place guards every studio page: with accounts on, no session means the sign-in page.
+  const me = await loadApi<MeDto>("/me", { soft: true });
+  if (me.ok && me.data.authEnabled && !me.data.user) redirect("/login");
+  const user = me.ok && me.data.authEnabled ? me.data.user : null;
   return (
     <div className="studio-shell" data-density="studio">
       <style>{`
@@ -25,7 +33,15 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
           <NavLink href="/projects" icon={<Icon.Folder />}>Projects</NavLink>
           <NavLink href="/settings" icon={<Icon.Gear />}>Settings</NavLink>
         </nav>
-        <div className="mode" style={{ marginTop: "auto" }}><ModeBox /></div>
+        <div className="mode" style={{ marginTop: "auto", display: "grid", gap: 12 }}>
+          {user && (
+            <div className="sunken" style={{ padding: 14, fontSize: 13, display: "grid", gap: 8 }}>
+              <div><div className="eyebrow">Signed in</div><p style={{ marginTop: 4, overflowWrap: "anywhere" }}>{user.name}<br /><span className="muted">{user.email}</span></p></div>
+              <SignOutButton />
+            </div>
+          )}
+          <ModeBox />
+        </div>
       </aside>
       <div>
         <main id="main" className="studio-main">

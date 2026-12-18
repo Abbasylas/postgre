@@ -74,3 +74,9 @@ export interface AppVersionRow {
 }
 export interface ExampleSchema { id: string; name: string; description: string; pgVersion: number }
 export interface ExampleMigration { id: string; name: string; summary: string; schemaId: string; sql: string }
+
+export interface MeDto {
+  authEnabled: boolean;
+  signupEnabled: boolean;
+  user: { name: string; email: string | null; demo: boolean } | null;
+}

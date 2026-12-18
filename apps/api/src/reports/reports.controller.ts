@@ -1,3 +1,4 @@
+import { RateLimit } from "../rate-limit/rate-limit.guard";
 import { Controller, Get, Inject, Param, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { z } from "zod";
@@ -12,6 +13,7 @@ export class ReportsController {
   constructor(@Inject(ReportsService) private readonly svc: ReportsService) {}
 
   @Get()
+  @RateLimit("heavy")
   async get(@CurrentActor() actor: Actor, @Param("id", uuidPipe) id: string, @Query(new ZodPipe(reportQuery)) q: z.output<typeof reportQuery>, @Res({ passthrough: true }) res: Response): Promise<string> {
     const r = await this.svc.buildReport(actor, id, q.format, q.runId);
     res.set({ "Content-Type": r.contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });

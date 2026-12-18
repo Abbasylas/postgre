@@ -106,6 +106,8 @@ export interface RehearsalRepository {
   listForMigration(actor: Actor, migrationId: string): Promise<RehearsalRun[] | null>;
   get(actor: Actor, id: string): Promise<RehearsalRun | null>;
   requestCancel(actor: Actor, id: string): Promise<RehearsalRun | null>;
+  /** Rehearsals this actor requested that are still queued or running (for the per-user quota). */
+  countActive(actor: Actor): Promise<number>;
 }
 
 export interface ActivityRepository {

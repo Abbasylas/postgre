@@ -33,6 +33,8 @@ type Q = Db | Transaction<Database>;
 export interface PostgresHandle {
   repos: Repositories;
   db: Db;
+  /** The same pool, shared with Better Auth so both use one connection budget. */
+  pool: Pool;
   close(): Promise<void>;
 }
 
@@ -451,6 +453,15 @@ export function createPostgresRepositories(db: Db): Repositories {
         const r = await db.insertInto("rehearsal_runs").values({ id: randomUUID(), migration_version_id: versionId, status: "queued", requested_by: a.id, created_at: new Date() }).returningAll().executeTakeFirstOrThrow();
         return toRehearsal(r);
       },
+      async countActive(a) {
+        const r = await db
+          .selectFrom("rehearsal_runs")
+          .select((eb) => eb.fn.countAll<string>().as("n"))
+          .where("requested_by", "=", a.id)
+          .where("status", "in", ["queued", "running"])
+          .executeTakeFirstOrThrow();
+        return Number(r.n);
+      },
       async listForMigration(a, migrationId) {
         if (!(await ownedMigration(db, a, migrationId).executeTakeFirst())) return null;
         const rows = await db
@@ -533,5 +544,5 @@ export async function connectPostgres(databaseUrl: string): Promise<PostgresHand
     if (e instanceof AppError) throw e;
     throw new AppError("DATABASE_UNAVAILABLE", "The database could not be reached or is not initialised. The app does not fall back to demo data.");
   }
-  return { repos: createPostgresRepositories(db), db, close: () => db.destroy() };
+  return { repos: createPostgresRepositories(db), db, pool, close: () => db.destroy() };
 }

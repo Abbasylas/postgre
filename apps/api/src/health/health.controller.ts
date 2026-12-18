@@ -2,11 +2,13 @@ import { Controller, Get } from "@nestjs/common";
 import { flags, getConfig } from "../config";
 import { Public } from "../http/actor.guard";
 import { ok } from "../http/envelope";
+import { SkipRateLimit } from "../rate-limit/rate-limit.guard";
 
 @Controller("health")
 export class HealthController {
   /** Reports mode and flags only. Never opens a database connection and never returns URLs or secrets. */
   @Public()
+  @SkipRateLimit()
   @Get()
   get() {
     const f = flags();

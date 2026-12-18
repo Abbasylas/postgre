@@ -3,7 +3,12 @@
 - **User SQL is untrusted data.** It is parsed by `libpg-query` (WASM) and modelled; it is never executed in the app process nor interpolated into application queries. Comments and string contents are inert.
 - **Rehearsal worker:** only it may execute SQL, only on the separate sandbox cluster, only with `ENABLE_DATABASE_REHEARSALS=true` in postgres mode.
   `sql-policy.ts` refuses transaction control, roles, extensions, `ALTER SYSTEM`, `COPY`, foreign servers, file/network/sleep functions, and any statement kind not on its allow-list.
-- **Ownership:** every repository call takes the actor and filters by owner; foreign ids behave as not found. Auth is a seam (`apps/api/src/actor.ts`); `AUTH_ENABLED=true` is refused until Better Auth is wired.
+- **Accounts (Better Auth, email + password):** `AUTH_ENABLED=true` (requires `APP_MODE=postgres`, a ≥32-character `BETTER_AUTH_SECRET` and `PUBLIC_URL`; the API refuses to start otherwise and names the variable, never its value).
+  Passwords are hashed by Better Auth (scrypt) and are 10–128 characters. The session is an HttpOnly, SameSite=Lax cookie (`Secure` when `PUBLIC_URL` is https), 7 days, refreshed daily. User ids are uuids stored in `projects.owner_id`.
+  Auth POSTs must carry an Origin equal to `PUBLIC_URL` (Better Auth alone only checks when a cookie is present, which leaves login-CSRF open). Sign-in and sign-up have their own per-address limits.
+- **Ownership:** every repository call takes the actor and filters by owner; foreign ids behave as not found (verified in the HTTP tests and against real Better Auth sessions on PostgreSQL). The demo actor exists only when auth is off.
+- **Rate limiting and quotas:** in-process fixed windows per client address (read 300, write 60, heavy 12, auth 10 per minute by default), applied before authentication so anonymous floods never reach the database. `TRUST_PROXY_HOPS` says how many proxies to believe in `X-Forwarded-For` (0 ignores it, so a client cannot choose its bucket). Per user: `MAX_PROJECTS_PER_USER`, `REHEARSAL_MAX_ACTIVE_PER_USER`.
+- **Content-Security-Policy:** `apps/web/src/proxy.ts` sends a per-request nonce policy: scripts only from this origin or with the nonce (`'strict-dynamic'`, no `'unsafe-inline'`, no `'unsafe-eval'` in production), no external hosts, no framing, `form-action`/`base-uri` pinned. Styles keep `'unsafe-inline'` (React `style=""` attributes and CodeMirror/React Flow cannot carry nonces). Plus `nosniff`, COOP/CORP same-origin, `X-Frame-Options`, HSTS when the TLS proxy reports https. An end-to-end test loads every page and the workbench tabs and asserts zero violations, and that an injected inline script and handler do not run.
 - **CSRF:** `SameOriginGuard` rejects cross-origin mutations (it trusts `x-forwarded-host`, so the proxy must set it, as Next does).
 - **Limits:** request body, SQL bytes and statement count are capped (`MAX_SQL_BYTES`, `MAX_STATEMENTS`); oversize → 413.
 - **Errors:** a global filter returns a stable envelope with no stack traces or SQL internals.
@@ -12,6 +17,10 @@
 
 ## Remaining considerations
 
-Real authentication and per-tenant authorization; rate limiting (put the API behind a reverse proxy that limits); a Content-Security-Policy for the app itself
-(the SQL editor and React Flow need style allowances); sandbox cluster hardening beyond what is verified (the role is non-superuser and the worker refuses a sandbox that shares the app database's host:port; network isolation and OS resource limits are deployment concerns, and rehearsal of untrusted SQL should still run on a dedicated, disposable host);
+- **Email addresses are not verified** (no mail server is configured), there is no password reset and no MFA. Anyone can register unless `AUTH_ALLOW_SIGNUP=false`. Add an email provider before opening registration widely.
+- **No account deletion.** Deleting a user does not cascade to `projects` (there is deliberately no FK, so demo mode works); orphaned rows need a cleanup job.
+- **Rate limits are per process.** Several API instances each enforce their own budget; use a shared limiter at the proxy for a global cap. Clients behind one NAT share a bucket.
+- **Styles are not nonce-protected** (see CSP above).
+- **Sandbox isolation is only as good as the deployment.** The compose file isolates the sandbox on an internal network with memory, CPU, pid, tmpfs-size and temp-file limits and a restricted role (all verified in pieces; the compose file itself was validated with `docker compose config` but never started here). It is still a shared PostgreSQL server running untrusted SQL: for hostile traffic put it on a dedicated, disposable host and keep PostgreSQL patched.
+- 
 dependency auditing in CI; audit of the WASM parser's resource use on adversarial input (size/statement caps mitigate this).

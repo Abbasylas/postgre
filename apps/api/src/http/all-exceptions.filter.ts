@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { ZodError } from "zod";
 import { AppError, type ErrorCode } from "./errors";
 
-const BY_STATUS: Record<number, ErrorCode> = { 400: "BAD_REQUEST", 401: "UNAUTHENTICATED", 403: "FORBIDDEN_ORIGIN", 404: "NOT_FOUND", 409: "CONFLICT", 413: "PAYLOAD_TOO_LARGE" };
+const BY_STATUS: Record<number, ErrorCode> = { 400: "BAD_REQUEST", 401: "UNAUTHENTICATED", 403: "FORBIDDEN_ORIGIN", 404: "NOT_FOUND", 409: "CONFLICT", 413: "PAYLOAD_TOO_LARGE", 429: "RATE_LIMITED" };
 
 /** Maps every failure to the documented envelope. Stack traces and internal messages never reach the client. */
 @Catch()

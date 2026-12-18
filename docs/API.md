@@ -2,10 +2,14 @@
 
 Base path `/api`. Success: `{ "data": ..., "meta": ... }`. Failure: `{ "error": { "code", "message", "details?" } }`.
 Mutations require same-origin (or no `Origin`). Lists accept `page`, `pageSize`, `q`.
+With `AUTH_ENABLED=true` every route except the public ones needs a session (`401 UNAUTHENTICATED`) and returns only that user's data.
+Rate limiting is per client address in four classes (read, write, heavy, auth); a limited request gets `429 RATE_LIMITED` with `Retry-After`, and every response carries `RateLimit-Limit` / `RateLimit-Remaining`.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /health` (public) | Mode, database state, feature flags, limits, demo notice |
+| `GET /health` (public, never rate-limited) | Mode, database state, feature flags, limits, demo notice |
+| `GET /me` (public) | `{ authEnabled, signupEnabled, user }`; `user` is null when signed out (demo mode reports the demo user) |
+| `POST /auth/sign-up/email`, `/auth/sign-in/email`, `/auth/sign-out`, `GET /auth/get-session` … | Better Auth (only when `AUTH_ENABLED=true`). Session is an HttpOnly cookie. These routes use Better Auth's own error shape `{ code, message }`, not the envelope |
 | `GET /dashboard` | Totals, risk distribution, needs-attention, recent activity |
 | `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id` | Projects. Delete needs `?confirm=<exact name>` |
 | `GET /schemas/examples`, `GET /examples/migrations` (public) | Bundled fixtures |
@@ -20,5 +24,5 @@ Mutations require same-origin (or no `Origin`). Lists accept `page`, `pageSize`,
 | `POST /sql/validate` (public) | Parse-only validation with line/column |
 | `POST /migrations/:id/rehearse`, `GET /migrations/:id/rehearsals`, `GET /rehearsals/:id`, `POST /rehearsals/:id/cancel` | `rehearse` returns `202` and queues a run when rehearsals are enabled (`503 REHEARSAL_UNAVAILABLE` otherwise; `422 REHEARSAL_REFUSED` with `details.violations` when the policy refuses the SQL). The API never executes SQL; the worker does. Results (measured durations, locks first taken, SQLSTATE, comparison with the static prediction) are on the run |
 
-Error codes: `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN_ORIGIN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `VALIDATION_FAILED` (422), `PARSE_ERROR` (422), `REHEARSAL_REFUSED` (422),
+Error codes: `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN_ORIGIN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `VALIDATION_FAILED` (422), `PARSE_ERROR` (422), `REHEARSAL_REFUSED` (422), `RATE_LIMITED` (429), `QUOTA_EXCEEDED` (429: projects or active rehearsals per user),
 `DATABASE_UNAVAILABLE` (503), `REHEARSAL_UNAVAILABLE` (503), `INTERNAL`.

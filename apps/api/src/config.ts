@@ -18,6 +18,27 @@ const schema = z.object({
   ENABLE_SCHEMA_INTROSPECTION: bool,
   AUTH_ENABLED: bool,
   BETTER_AUTH_SECRET: z.string().optional(),
+  /** Public origin of the site (e.g. https://studio.example.com). Required with AUTH_ENABLED: Better Auth checks Origin against it. */
+  PUBLIC_URL: z.string().url().optional(),
+  AUTH_ALLOW_SIGNUP: z
+    .enum(["true", "false", "1", "0", ""])
+    .optional()
+    .transform((v) => v === undefined || v === "" || v === "true" || v === "1"),
+  /** Number of reverse proxies in front of the API (Next.js counts as one). 0 = trust no X-Forwarded-For. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  RATE_LIMIT_ENABLED: z
+    .enum(["true", "false", "1", "0", ""])
+    .optional()
+    .transform((v) => v === undefined || v === "" || v === "true" || v === "1"),
+  /** Requests per minute per client. */
+  RATE_LIMIT_READ_PER_MIN: z.coerce.number().int().min(1).default(300),
+  RATE_LIMIT_WRITE_PER_MIN: z.coerce.number().int().min(1).default(60),
+  RATE_LIMIT_HEAVY_PER_MIN: z.coerce.number().int().min(1).default(12),
+  RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().min(1).default(10),
+  /** Queued + running rehearsals one user may have at once. */
+  REHEARSAL_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(50).default(2),
+  /** Projects one user may own (0 = unlimited). */
+  MAX_PROJECTS_PER_USER: z.coerce.number().int().min(0).default(50),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_HOST: z.string().default("127.0.0.1"),
   MAX_SQL_BYTES: z.coerce.number().int().min(1024).max(8_388_608).default(524_288),
@@ -28,6 +49,17 @@ const schema = z.object({
 });
 
 export type Config = z.infer<typeof schema>;
+
+/** Cross-field rules. Messages name variables, never values. */
+function crossCheck(c: Config): string[] {
+  const bad: string[] = [];
+  if (c.AUTH_ENABLED) {
+    if (c.APP_MODE !== "postgres") bad.push("AUTH_ENABLED (requires APP_MODE=postgres)");
+    if (!c.BETTER_AUTH_SECRET || c.BETTER_AUTH_SECRET.length < 32) bad.push("BETTER_AUTH_SECRET (at least 32 characters)");
+    if (!c.PUBLIC_URL) bad.push("PUBLIC_URL (required with AUTH_ENABLED)");
+  }
+  return bad;
+}
 
 let cached: Config | undefined;
 
@@ -40,6 +72,8 @@ export function getConfig(): Config {
       const names = [...new Set(parsed.error.issues.map((i) => String(i.path[0])))].join(", ");
       throw new Error(`Invalid configuration: ${names}`);
     }
+    const bad = crossCheck(parsed.data);
+    if (bad.length) throw new Error(`Invalid configuration: ${bad.join(", ")}`);
     cached = parsed.data;
   }
   return cached;
@@ -61,6 +95,8 @@ export interface PublicFlags {
   introspectionEnabled: boolean;
   authEnabled: boolean;
   limits: { maxSqlBytes: number; maxStatements: number };
+  /** Whether visitors can create accounts (only meaningful with authEnabled). */
+  signupEnabled: boolean;
 }
 
 export function flags(): PublicFlags {
@@ -71,5 +107,6 @@ export function flags(): PublicFlags {
     introspectionEnabled: c.APP_MODE === "postgres" && c.ENABLE_SCHEMA_INTROSPECTION,
     authEnabled: c.AUTH_ENABLED,
     limits: { maxSqlBytes: c.MAX_SQL_BYTES, maxStatements: c.MAX_STATEMENTS },
+    signupEnabled: c.AUTH_ENABLED && c.AUTH_ALLOW_SIGNUP,
   };
 }

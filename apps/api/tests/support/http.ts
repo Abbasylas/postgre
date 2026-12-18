@@ -5,6 +5,10 @@ import request from "supertest";
 import { AppModule } from "../../src/app.module";
 import { configureApp } from "../../src/app.setup";
 import { resetConfigForTests } from "../../src/config";
+import { AuthService } from "../../src/auth/auth.service";
+import { RepositoryProvider } from "../../src/repositories/repository.provider";
+import { createMemoryRepositories } from "../../src/repositories/memory";
+import { seedDemoData } from "../../src/repositories/demo-seed";
 
 export interface Reply {
   status: number;
@@ -19,14 +23,40 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-const ENV_KEYS = ["APP_MODE", "DATABASE_URL", "ENABLE_DATABASE_REHEARSALS", "REHEARSAL_DATABASE_URL", "AUTH_ENABLED"];
+const ENV_KEYS = [
+  "APP_MODE", "DATABASE_URL", "ENABLE_DATABASE_REHEARSALS", "REHEARSAL_DATABASE_URL", "AUTH_ENABLED", "BETTER_AUTH_SECRET", "PUBLIC_URL", "AUTH_ALLOW_SIGNUP",
+  "TRUST_PROXY_HOPS", "RATE_LIMIT_ENABLED", "RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_HEAVY_PER_MIN", "RATE_LIMIT_AUTH_PER_MIN",
+  "REHEARSAL_MAX_ACTIVE_PER_USER", "MAX_PROJECTS_PER_USER",
+];
+
+/** A stand-in session provider: the cookie `sid=<name>` signs in as that user. Better Auth itself is exercised against a real database elsewhere. */
+export const fakeAuth = {
+  api: {
+    async getSession({ headers }: { headers: Headers }) {
+      const m = /(?:^|;\s*)sid=([a-z0-9]+)/.exec(headers.get("cookie") ?? "");
+      if (!m) return null;
+      const name = m[1] as string;
+      // Stable uuid per name so ownership checks behave like real ids.
+      const hex = Buffer.from(name).toString("hex").padEnd(12, "0").slice(0, 12);
+      return { user: { id: `00000000-0000-4000-8000-${hex}`, name, email: `${name}@example.test` } };
+    },
+  },
+};
 
 /** Boots a fresh Nest application (fresh in-memory store, seeded from the fixtures) with the given environment. */
-export async function startApp(env: Record<string, string> = {}): Promise<TestApp> {
+export async function startApp(env: Record<string, string> = {}, opts: { fakeAuth?: boolean } = {}): Promise<TestApp> {
   for (const k of ENV_KEYS) delete process.env[k];
-  Object.assign(process.env, env);
+  // Rate limiting is off unless a test asks for it, so tests that make many calls are not throttled.
+  Object.assign(process.env, { RATE_LIMIT_ENABLED: "false" }, env);
   resetConfigForTests();
   const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  if (opts.fakeAuth) {
+    // Postgres-mode config (auth requires it) but memory repositories: no database is touched.
+    const repos = createMemoryRepositories();
+    await seedDemoData(repos);
+    mod.get(RepositoryProvider).use(repos);
+    mod.get(AuthService).useForTests(fakeAuth);
+  }
   const app = mod.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });
   configureApp(app);
   await app.init();

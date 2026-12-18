@@ -1,5 +1,5 @@
 import type { Actor } from "../actor";
-import { flags } from "../config";
+import { flags, getConfig } from "../config";
 import { AppError } from "../http/errors";
 import { Inject, Injectable } from "@nestjs/common";
 import { RepositoryProvider } from "../repositories/repository.provider";
@@ -34,6 +34,10 @@ export class RehearsalsService {
     if (!parsed.ok) throw new AppError("BAD_REQUEST", `The migration cannot be rehearsed because it does not parse: ${parsed.error.message}`);
     const policy = checkRehearsalPolicy(parsed.statements);
     if (!policy.allowed) throw new AppError("REHEARSAL_REFUSED", "This migration contains statements that are not permitted in a rehearsal.", { violations: policy.violations });
+    const cap = getConfig().REHEARSAL_MAX_ACTIVE_PER_USER;
+    if ((await r.rehearsals.countActive(actor)) >= cap) {
+      throw new AppError("QUOTA_EXCEEDED", `You already have ${cap} rehearsal${cap === 1 ? "" : "s"} queued or running. Wait for one to finish or cancel it.`, { limit: cap });
+    }
     const run = must(await r.rehearsals.enqueue(actor, version.id), "Migration version");
     await r.migrations.setStatus(actor, migrationId, "awaiting_rehearsal");
     await r.activity.record(actor, m.projectId, { type: "rehearsal.requested", subjectType: "rehearsal", subjectId: run.id, message: `Requested a database rehearsal of “${m.name}”` });

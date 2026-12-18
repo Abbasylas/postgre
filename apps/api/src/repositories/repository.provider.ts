@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import type { Pool } from "pg";
 import { getConfig } from "../config";
 import { AppError } from "../http/errors";
 import { createMemoryRepositories } from "./memory";
@@ -31,6 +32,13 @@ export class RepositoryProvider implements OnModuleDestroy {
       });
     }
     return this.pending;
+  }
+
+  /** The shared pg pool (postgres mode only). Used by Better Auth. */
+  async pool(): Promise<Pool> {
+    await this.get();
+    if (!this.handle) throw new AppError("DATABASE_UNAVAILABLE", "No database is configured.");
+    return this.handle.pool;
   }
 
   /** Test hook. */

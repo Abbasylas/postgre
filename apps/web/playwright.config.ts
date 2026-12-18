@@ -26,7 +26,7 @@ export default defineConfig({
     {
       command: "node ../api/dist/main.js",
       url: `http://127.0.0.1:${API_PORT}/api/health`,
-      env: { APP_MODE: "demo", API_PORT: String(API_PORT), API_HOST: "127.0.0.1" },
+      env: { APP_MODE: "demo", RATE_LIMIT_ENABLED: "false", API_PORT: String(API_PORT), API_HOST: "127.0.0.1" },
       reuseExistingServer: false,
     },
     {

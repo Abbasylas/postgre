@@ -27,6 +27,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   } catch {
     /* non-JSON body */
   }
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full navigation on purpose: the session cookie changed, so the router cache must be dropped
+  if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") window.location.assign("/login");
   if (!res.ok || json?.error) throw new ApiError(json?.error?.code ?? "HTTP_ERROR", json?.error?.message ?? `Request failed (${res.status}).`, res.status, json?.error?.details);
   return { data: json?.data as T, meta: json?.meta };
 }

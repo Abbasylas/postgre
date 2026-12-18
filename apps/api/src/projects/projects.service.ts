@@ -1,4 +1,5 @@
 import type { Actor } from "../actor";
+import { getConfig } from "../config";
 import { AppError } from "../http/errors";
 import { Inject, Injectable } from "@nestjs/common";
 import { RepositoryProvider } from "../repositories/repository.provider";
@@ -26,6 +27,12 @@ export class ProjectsService {
 
   async createProject(actor: Actor, input: ProjectInput) {
     const r = await this.repositories.get();
+    const max = getConfig().MAX_PROJECTS_PER_USER;
+    if (max > 0) {
+      const owned = await r.projects.list(actor, { page: 1, pageSize: 1 });
+      const archived = await r.projects.list(actor, { page: 1, pageSize: 1, archived: true });
+      if (owned.total + archived.total >= max) throw new AppError("QUOTA_EXCEEDED", `You can own at most ${max} projects. Delete one to create another.`, { limit: max });
+    }
     const p = await r.projects.create(actor, input);
     await r.activity.record(actor, p.id, { type: "project.created", subjectType: "project", subjectId: p.id, message: `Created project “${p.name}”` });
     return p;

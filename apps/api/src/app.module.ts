@@ -2,6 +2,8 @@ import { Global, Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AllExceptionsFilter } from "./http/all-exceptions.filter";
 import { ActorGuard } from "./http/actor.guard";
+import { AuthModule } from "./auth/auth.module";
+import { RateLimitGuard } from "./rate-limit/rate-limit.guard";
 import { SameOriginGuard } from "./http/same-origin.guard";
 import { RepositoryProvider } from "./repositories/repository.provider";
 import { AnalysisModule } from "./analysis/analysis.module";
@@ -21,9 +23,10 @@ import { SqlModule } from "./sql/sql.module";
 class PersistenceModule {}
 
 @Module({
-  imports: [PersistenceModule, HealthModule, DashboardModule, ProjectsModule, SchemasModule, AppVersionsModule, MigrationsModule, AnalysisModule, ReportsModule, RehearsalsModule, SqlModule],
+  imports: [PersistenceModule, AuthModule, HealthModule, DashboardModule, ProjectsModule, SchemasModule, AppVersionsModule, MigrationsModule, AnalysisModule, ReportsModule, RehearsalsModule, SqlModule],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: SameOriginGuard },
     { provide: APP_GUARD, useClass: ActorGuard },
   ],
