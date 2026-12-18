@@ -37,11 +37,18 @@ function ensureLoaded(): Promise<void> {
   return ready;
 }
 
-/** Converts a 1-based UTF-8 byte cursor (what PostgreSQL reports) into a line/column in the text. */
+/** Converts a 0-based UTF-8 byte offset (what libpg-query reports for statement locations) into a line/column in the text. */
 function positionFromByteOffset(bytes: Buffer, byteOffset: number): { line: number; column: number } {
   const prefix = bytes.subarray(0, Math.max(0, Math.min(byteOffset, bytes.length))).toString("utf8");
   const lines = prefix.split("\n");
   return { line: lines.length, column: (lines[lines.length - 1]?.length ?? 0) + 1 };
+}
+
+/** Converts a 0-based character (code point) index into a 1-based line/column. libpg-query reports error cursors in characters, but statement locations in bytes. */
+function positionFromCharOffset(text: string, charOffset: number): { line: number; column: number } {
+  const prefix = Array.from(text).slice(0, Math.max(0, charOffset)).join("");
+  const lines = prefix.split("\n");
+  return { line: lines.length, column: Array.from(lines[lines.length - 1] ?? "").length + 1 };
 }
 
 /**
@@ -83,7 +90,7 @@ export async function parseSql(text: string, limits: ParseLimits = DEFAULT_LIMIT
   } catch (e) {
     const details = (e as { sqlDetails?: { message?: string; cursorPosition?: number } }).sqlDetails;
     const message = details?.message ?? (e instanceof Error ? e.message : "Syntax error");
-    const pos = details?.cursorPosition ? positionFromByteOffset(bytes, details.cursorPosition - 1) : undefined;
+    const pos = typeof details?.cursorPosition === "number" ? positionFromCharOffset(text, details.cursorPosition) : undefined;
     return { ok: false, error: { code: "SYNTAX", message, line: pos?.line, column: pos?.column } };
   }
 }
