@@ -1,16 +1,17 @@
 "use client";
 import { useState } from "react";
 import { authPost } from "@/lib/auth-client";
+import { GoogleButton } from "./google-button";
 
 /**
  * Email + password against Better Auth (same-origin /api/auth/*; the session is an HttpOnly cookie the browser
  * never reads). Errors show Better Auth's own safe message ("Invalid email or password"), nothing else.
  */
-export function AuthForm({ signupEnabled }: { signupEnabled: boolean }) {
+export function AuthForm({ signupEnabled, googleEnabled = false, notice }: { signupEnabled: boolean; googleEnabled?: boolean; notice?: string | null }) {
   const [mode, setMode] = useState<"in" | "up" | "2fa">("in");
   const [backup, setBackup] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(notice ?? null);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,6 +53,12 @@ export function AuthForm({ signupEnabled }: { signupEnabled: boolean }) {
         </>
       ) : (
       <>
+      {googleEnabled && (
+        <>
+          <GoogleButton label={mode === "up" ? "Sign up with Google" : "Continue with Google"} />
+          <div className="orrule" role="separator" aria-label="or"><span>or use email</span></div>
+        </>
+      )}
       {mode === "up" && <div className="field"><label htmlFor="au-name">Name</label><input id="au-name" name="name" className="input" required maxLength={80} autoComplete="name" /></div>}
       <div className="field"><label htmlFor="au-email">Email</label><input id="au-email" name="email" type="email" className="input" required maxLength={254} autoComplete="email" autoFocus /></div>
       <div className="field">

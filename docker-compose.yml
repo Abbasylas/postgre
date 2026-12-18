@@ -65,6 +65,8 @@ services:
       DATABASE_URL: postgres://studio:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@app-db:5432/studio
       AUTH_ENABLED: "true"
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
       AUTH_ALLOW_SIGNUP: ${AUTH_ALLOW_SIGNUP:-true}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
@@ -83,7 +85,9 @@ services:
     depends_on:
       app-db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
-    networks: [backend]
+    # `egress` is only here for Google sign-in (token exchange with oauth2.googleapis.com). Without Google, delete `egress` from this line
+    # and the api has no route out at all. The api never runs user SQL; only the worker does, and it is on the sandbox network.
+    networks: [backend, egress]
     tmpfs: ["/tmp:size=16m"]
     mem_limit: 512m
     cpus: 1.0
@@ -179,6 +183,7 @@ services:
 
 networks:
   edge: {}
+  egress: {}
   backend: { internal: true }
   sandbox: { internal: true }
 

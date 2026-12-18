@@ -20,6 +20,9 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().optional(),
   /** Public origin of the site (e.g. https://studio.example.com). Required with AUTH_ENABLED: Better Auth checks Origin against it. */
   PUBLIC_URL: z.string().url().optional(),
+  /** Google OAuth client (Google Cloud Console → Credentials → OAuth client ID, type "Web application"). Both or neither. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   AUTH_ALLOW_SIGNUP: z
     .enum(["true", "false", "1", "0", ""])
     .optional()
@@ -63,6 +66,8 @@ function crossCheck(c: Config): string[] {
     if (!c.BETTER_AUTH_SECRET || c.BETTER_AUTH_SECRET.length < 32) bad.push("BETTER_AUTH_SECRET (at least 32 characters)");
     if (!c.PUBLIC_URL) bad.push("PUBLIC_URL (required with AUTH_ENABLED)");
   }
+  if (Boolean(c.GOOGLE_CLIENT_ID) !== Boolean(c.GOOGLE_CLIENT_SECRET)) bad.push("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (set both or neither)");
+  if (c.GOOGLE_CLIENT_ID && !c.AUTH_ENABLED) bad.push("GOOGLE_CLIENT_ID (Google sign-in needs AUTH_ENABLED=true)");
   return bad;
 }
 
@@ -102,6 +107,8 @@ export interface PublicFlags {
   limits: { maxSqlBytes: number; maxStatements: number };
   /** Whether visitors can create accounts (only meaningful with authEnabled). */
   signupEnabled: boolean;
+  /** Google sign-in is configured (the button is shown). Never exposes the client id or secret. */
+  googleEnabled: boolean;
 }
 
 export function flags(): PublicFlags {
@@ -113,5 +120,6 @@ export function flags(): PublicFlags {
     authEnabled: c.AUTH_ENABLED,
     limits: { maxSqlBytes: c.MAX_SQL_BYTES, maxStatements: c.MAX_STATEMENTS },
     signupEnabled: c.AUTH_ENABLED && c.AUTH_ALLOW_SIGNUP,
+    googleEnabled: c.AUTH_ENABLED && Boolean(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
   };
 }

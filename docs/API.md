@@ -10,6 +10,7 @@ Rate limiting is per client address in four classes (read, write, heavy, auth); 
 | `GET /health` (public, never rate-limited) | Mode, database state, feature flags, limits, demo notice |
 | `GET /me` (public) | `{ authEnabled, signupEnabled, user }`; `user` is null when signed out (demo mode reports the demo user) |
 | `DELETE /me` | Permanently deletes the signed-in account and everything it owns. Body `{ password, confirm: "delete my account" }`; wrong password `422`; demo mode `400` |
+| `POST /auth/sign-in/social`, `POST /auth/link-social`, `POST /auth/unlink-account`, `GET /auth/callback/google` | Google sign-in, linking from Settings and the OAuth callback (only when configured; `/me` reports `googleEnabled`, `user.hasPassword`, `user.providers`). `DELETE /me` takes no password for a Google-only account (fresh session, else `REAUTH_REQUIRED` 403) |
 | `POST /auth/two-factor/enable`, `/auth/two-factor/verify-totp`, `/auth/two-factor/verify-backup-code`, `/auth/two-factor/disable` | Two-step verification (Better Auth plugin). `enable` and `disable` need the password; sign-in answers `{ twoFactorRedirect: true }` and sets no session until a code is verified |
 | `POST /auth/sign-up/email`, `/auth/sign-in/email`, `/auth/sign-out`, `GET /auth/get-session` … | Better Auth (only when `AUTH_ENABLED=true`). Session is an HttpOnly cookie. These routes use Better Auth's own error shape `{ code, message }`, not the envelope |
 | `GET /dashboard` | Totals, risk distribution, needs-attention, recent activity |

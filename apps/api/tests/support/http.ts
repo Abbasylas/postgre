@@ -25,7 +25,7 @@ export interface TestApp {
 
 const ENV_KEYS = [
   "APP_MODE", "DATABASE_URL", "ENABLE_DATABASE_REHEARSALS", "REHEARSAL_DATABASE_URL", "AUTH_ENABLED", "BETTER_AUTH_SECRET", "PUBLIC_URL", "AUTH_ALLOW_SIGNUP",
-  "TRUST_PROXY_HOPS", "RATE_LIMIT_ENABLED", "RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_HEAVY_PER_MIN", "RATE_LIMIT_AUTH_PER_MIN", "RATE_LIMIT_IP_FACTOR",
+  "TRUST_PROXY_HOPS", "RATE_LIMIT_ENABLED", "RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_HEAVY_PER_MIN", "RATE_LIMIT_AUTH_PER_MIN", "RATE_LIMIT_IP_FACTOR", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
   "REHEARSAL_MAX_ACTIVE_PER_USER", "MAX_PROJECTS_PER_USER",
 ];
 
@@ -41,8 +41,11 @@ export const fakeAuth = {
       return { user: { id: `00000000-0000-4000-8000-${hex}`, name, email: `${name}@example.test`, twoFactorEnabled: false } };
     },
     /** Stand-in for Better Auth's deleteUser: password "right" succeeds, anything else is a 400, like INVALID_PASSWORD. */
-    async deleteUser({ body }: { headers: Headers; body: { password: string } }) {
-      return body.password === "right" ? new Response("{}", { status: 200, headers: { "set-cookie": "sid=; Max-Age=0; Path=/" } }) : new Response("{}", { status: 400 });
+    async deleteUser({ headers, body }: { headers: Headers; body: { password?: string } }) {
+      const gone = new Response("{}", { status: 200, headers: { "set-cookie": "sid=; Max-Age=0; Path=/" } });
+      // With a password: it must be right. Without one (Google-only account): the session must be "fresh" (cookie fresh=1).
+      if (body.password !== undefined) return body.password === "right" ? gone : new Response("{}", { status: 400 });
+      return /(?:^|;\s*)fresh=1/.test(headers.get("cookie") ?? "") ? gone : new Response("{}", { status: 400 });
     },
   },
 };
@@ -59,7 +62,8 @@ export async function startApp(env: Record<string, string> = {}, opts: { fakeAut
     const repos = createMemoryRepositories();
     await seedDemoData(repos);
     mod.get(RepositoryProvider).use(repos);
-    mod.get(AuthService).useForTests(fakeAuth);
+    // Users whose name starts with "goog" behave like Google-only accounts (no password); everyone else has one.
+    mod.get(AuthService).useForTests(fakeAuth, undefined, (id) => (Buffer.from(id.slice(-12), "hex").toString().startsWith("goog") ? { hasPassword: false, providers: ["google"] } : { hasPassword: true, providers: [] }));
   }
   const app = mod.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });
   configureApp(app);

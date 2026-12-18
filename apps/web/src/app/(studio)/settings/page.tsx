@@ -25,7 +25,7 @@ export default async function Settings() {
         <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 24px", marginTop: 10 }}>{rows.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt className="muted">{k}</dt><dd className="mono">{v}</dd></div>)}</dl>
         {d.demoNotice && <p className="hint" style={{ marginTop: 12 }}>{d.demoNotice}</p>}
       </section>
-      {account && <AccountSecurity email={account.email} twoFactorEnabled={account.twoFactorEnabled} />}
+      {account && <AccountSecurity email={account.email} twoFactorEnabled={account.twoFactorEnabled} hasPassword={account.hasPassword} providers={account.providers} googleEnabled={me.ok && me.data.googleEnabled} />}
     </div>
   );
 }

@@ -14,7 +14,7 @@ interface AuthInstance {
   handler(req: Request | globalThis.Request): Promise<globalThis.Response>;
   api: {
     getSession(o: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string; twoFactorEnabled?: boolean | null } } | null>;
-    deleteUser(o: { headers: Headers; body: { password: string }; asResponse: true }): Promise<globalThis.Response>;
+    deleteUser(o: { headers: Headers; body: { password?: string }; asResponse: true }): Promise<globalThis.Response>;
   };
 }
 
@@ -23,6 +23,13 @@ export interface SessionUser {
   name: string;
   email: string;
   twoFactorEnabled: boolean;
+}
+
+export interface AccountInfo {
+  /** Has an email + password credential (Google-only users do not). */
+  hasPassword: boolean;
+  /** Linked social providers, e.g. ["google"]. */
+  providers: string[];
 }
 
 export const DEMO_ACTOR: Actor = { id: DEMO_USER_ID, kind: "demo", name: "Demo user" };
@@ -40,6 +47,7 @@ export function toHeaders(h: IncomingHttpHeaders): Headers {
 @Injectable()
 export class AuthService {
   private pending?: Promise<{ auth: AuthInstance; node: (req: Request, res: Response) => Promise<void> }>;
+  private infoForTests?: (userId: string) => AccountInfo;
 
   constructor(@Inject(RepositoryProvider) private readonly repositories: RepositoryProvider) {}
 
@@ -48,7 +56,8 @@ export class AuthService {
   }
 
   /** Test hook: supply a fake provider instead of Better Auth. */
-  useForTests(auth: Pick<AuthInstance, "api">, node: (req: Request, res: Response) => Promise<void> = async (_req, res) => void res.json({ ok: true })): void {
+  useForTests(auth: Pick<AuthInstance, "api">, node: (req: Request, res: Response) => Promise<void> = async (_req, res) => void res.json({ ok: true }), info?: (userId: string) => AccountInfo): void {
+    this.infoForTests = info;
     this.pending = Promise.resolve({ auth: auth as AuthInstance, node });
   }
 
@@ -95,8 +104,35 @@ export class AuthService {
           },
         },
       },
+      databaseHooks: {
+        user: {
+          create: {
+            // A user created by the OAuth callback must come with an email the provider has verified; otherwise someone could
+            // squat another person's address with a Google account that never confirmed it. (Email sign-up has no mail server yet,
+            // so it is the only path allowed to create an unverified user.)
+            before: async (user: { emailVerified?: boolean }, ctx: { path?: string } | null) => {
+              if (ctx?.path?.startsWith("/callback/") && user.emailVerified !== true) return false;
+              return { data: user };
+            },
+          },
+        },
+      },
       plugins: [twoFactor({ issuer: "Migration Rehearsal Studio" })],
-      session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+      // Google sign-in (only when configured). New Google users are refused when registration is closed.
+      ...(cfg.GOOGLE_CLIENT_ID && cfg.GOOGLE_CLIENT_SECRET
+        ? { socialProviders: { google: { clientId: cfg.GOOGLE_CLIENT_ID, clientSecret: cfg.GOOGLE_CLIENT_SECRET, prompt: "select_account" as const, disableSignUp: !cfg.AUTH_ALLOW_SIGNUP } } }
+        : {}),
+      account: {
+        // Tokens are never used after sign-in, but if they are stored they are stored encrypted.
+        encryptOAuthTokens: true,
+        // A Google identity is linked to an existing account only (a) by the signed-in owner from Settings, or (b) automatically when the
+        // existing account's email is already verified. Accounts made with email + password are NOT verified (no mail server), and
+        // Better Auth's default `requireLocalEmailVerified` refuses to auto-link to them: that is what stops someone pre-registering
+        // a victim's address and inheriting the victim's later Google login. Do not turn that default off.
+        accountLinking: { enabled: true, trustedProviders: [], allowDifferentEmails: false },
+      },
+      // "Fresh" session window for sensitive actions that have no password to ask for (deleting a Google-only account).
+      session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, freshAge: 5 * 60 },
       rateLimit: {
         enabled: cfg.RATE_LIMIT_ENABLED,
         window: 60,
@@ -140,14 +176,26 @@ export class AuthService {
     return s ? { id: s.user.id, name: s.user.name, email: s.user.email, twoFactorEnabled: s.user.twoFactorEnabled === true } : null;
   }
 
+  /** Sign-in methods of a user: used by Settings to show what can be managed. */
+  async accountInfo(userId: string): Promise<AccountInfo> {
+    if (this.infoForTests) return this.infoForTests(userId);
+    const pool = await this.repositories.pool();
+    const { rows } = await pool.query<{ providerId: string }>('SELECT "providerId" FROM account WHERE "userId" = $1', [userId]);
+    const ids = rows.map((r) => r.providerId);
+    return { hasPassword: ids.includes("credential"), providers: ids.filter((i) => i !== "credential") };
+  }
+
   /**
-   * Permanently deletes the signed-in user's account and everything they own. The password is always required (even for a fresh
-   * session). Returns the Set-Cookie headers that sign the browser out.
+   * Permanently deletes the signed-in user's account and everything they own. Accounts with a password must supply it (even with a
+   * fresh session); Google-only accounts must have signed in within the last few minutes. Returns the Set-Cookie headers that sign
+   * the browser out.
    */
-  async deleteAccount(headers: IncomingHttpHeaders, password: string): Promise<string[]> {
+  async deleteAccount(headers: IncomingHttpHeaders, password: string | undefined): Promise<string[]> {
     const { auth } = await this.ready();
-    const res = await auth.api.deleteUser({ headers: toHeaders(headers), body: { password }, asResponse: true });
+    const res = await auth.api.deleteUser({ headers: toHeaders(headers), body: password === undefined ? {} : { password }, asResponse: true });
     if (!res.ok) {
+      // No password to check (Google-only account): Better Auth demands a session created in the last few minutes instead.
+      if (password === undefined && res.status === 400) throw new AppError("REAUTH_REQUIRED", "For your security, sign out, sign in again with Google, then delete your account right away.");
       // Better Auth says INVALID_PASSWORD (400) for a wrong password; anything else is unexpected. Never echo its text.
       throw new AppError(res.status === 400 ? "VALIDATION_FAILED" : "INTERNAL", res.status === 400 ? "The password is incorrect." : "The account could not be deleted.");
     }

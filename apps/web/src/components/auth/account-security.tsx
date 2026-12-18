@@ -2,20 +2,41 @@
 import QRCode from "qrcode";
 import { useState } from "react";
 import { authPost } from "@/lib/auth-client";
+import { GoogleButton } from "./google-button";
 
 const PHRASE = "delete my account";
 
 /** Two-step verification (authenticator app + backup codes) and permanent account deletion. */
-export function AccountSecurity({ email, twoFactorEnabled }: { email: string | null; twoFactorEnabled: boolean }) {
+export function AccountSecurity({ email, twoFactorEnabled, hasPassword, providers, googleEnabled }: { email: string | null; twoFactorEnabled: boolean; hasPassword: boolean; providers: string[]; googleEnabled: boolean }) {
+  const hasGoogle = providers.includes("google");
   return (
     <>
-      <section className="card" aria-labelledby="sec-2fa" style={{ display: "grid", gap: 14 }}>
-        <h2 id="sec-2fa" className="h3" style={{ fontSize: 17 }}>Two-step verification</h2>
-        <TwoFactor enabled={twoFactorEnabled} />
-      </section>
+      {(googleEnabled || hasGoogle) && (
+        <section className="card" aria-labelledby="sec-link" style={{ display: "grid", gap: 14 }}>
+          <h2 id="sec-link" className="h3" style={{ fontSize: 17 }}>Sign-in methods</h2>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+            <li>Email and password: <strong>{hasPassword ? "set" : "not set"}</strong></li>
+            <li>Google: <strong>{hasGoogle ? "connected" : "not connected"}</strong></li>
+          </ul>
+          {!hasGoogle && googleEnabled && (
+            <>
+              <p className="muted">Connect the Google account that uses {email ? <strong>{email}</strong> : "the same email"}, so either method signs you in to this account.</p>
+              <div style={{ maxWidth: 280 }}><GoogleButton mode="link" label="Connect Google" /></div>
+            </>
+          )}
+          {hasGoogle && <UnlinkGoogle canUnlink={hasPassword} />}
+        </section>
+      )}
+      {hasPassword && (
+        <section className="card" aria-labelledby="sec-2fa" style={{ display: "grid", gap: 14 }}>
+          <h2 id="sec-2fa" className="h3" style={{ fontSize: 17 }}>Two-step verification</h2>
+          <TwoFactor enabled={twoFactorEnabled} />
+          <p className="faint" style={{ fontSize: 13 }}>Applies to email and password sign-in. Signing in with Google uses your Google account&apos;s own verification.</p>
+        </section>
+      )}
       <section className="card" aria-labelledby="sec-del" style={{ display: "grid", gap: 14 }}>
         <h2 id="sec-del" className="h3" style={{ fontSize: 17 }}>Delete account</h2>
-        <DeleteAccount email={email} />
+        <DeleteAccount email={email} hasPassword={hasPassword} />
       </section>
     </>
   );
@@ -115,7 +136,24 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
   );
 }
 
-function DeleteAccount({ email }: { email: string | null }) {
+function UnlinkGoogle({ canUnlink }: { canUnlink: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  if (!canUnlink) return <p className="muted">Google is your only sign-in method, so it cannot be disconnected.</p>;
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <div>
+        <button type="button" className="sbtn" onClick={async () => {
+          const r = await authPost("/unlink-account", { providerId: "google" });
+          if (r.ok) reload();
+          else setError(r.message);
+        }}>Disconnect Google</button>
+      </div>
+      {error && <p className="err" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function DeleteAccount({ email, hasPassword }: { email: string | null; hasPassword: boolean }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +164,7 @@ function DeleteAccount({ email }: { email: string | null }) {
     setPending(true);
     setError(null);
     try {
-      const res = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: f.get("password"), confirm: f.get("confirm") }) });
+      const res = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(hasPassword ? { password: f.get("password") } : {}), confirm: f.get("confirm") }) });
       if (res.ok) {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the session is gone; full navigation
         window.location.assign("/login");
@@ -152,7 +190,11 @@ function DeleteAccount({ email }: { email: string | null }) {
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 14 }} aria-label="Delete account">
       <p className="muted">This permanently deletes your account and all of your data.</p>
-      <div className="field"><label htmlFor="del-pw">Password</label><input id="del-pw" name="password" type="password" className="input" required autoComplete="current-password" maxLength={128} /></div>
+      {hasPassword ? (
+        <div className="field"><label htmlFor="del-pw">Password</label><input id="del-pw" name="password" type="password" className="input" required autoComplete="current-password" maxLength={128} /></div>
+      ) : (
+        <p className="muted">You sign in with Google, so there is no password. If you signed in more than 5 minutes ago you will be asked to sign in again first.</p>
+      )}
       <div className="field"><label htmlFor="del-confirm">Type <span className="mono">{PHRASE}</span> to confirm</label><input id="del-confirm" name="confirm" className="input mono" required autoComplete="off" pattern={PHRASE} title={`Type exactly: ${PHRASE}`} /></div>
       {error && <p className="err" role="alert">{error}</p>}
       <div style={{ display: "flex", gap: 10 }}>

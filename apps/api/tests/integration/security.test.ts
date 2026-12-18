@@ -185,6 +185,54 @@ describe("account deletion", () => {
   });
 });
 
+describe("google sign-in configuration", () => {
+  const G = { GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "shh-not-a-real-secret" };
+
+  it("reports googleEnabled only when both halves are set, and never exposes them", async () => {
+    app = await startApp(AUTH_ENV, { fakeAuth: true });
+    expect((await app.call("GET", "/me")).json.data.googleEnabled).toBe(false);
+    await app.close();
+    app = await startApp({ ...AUTH_ENV, ...G }, { fakeAuth: true });
+    const me = await app.call("GET", "/me");
+    expect(me.json.data.googleEnabled).toBe(true);
+    expect(me.text).not.toContain(G.GOOGLE_CLIENT_SECRET);
+    expect(me.text).not.toContain(G.GOOGLE_CLIENT_ID);
+    const health = await app.call("GET", "/health");
+    expect(health.text).not.toContain(G.GOOGLE_CLIENT_SECRET);
+  });
+
+  it("refuses half a Google config, or Google without accounts, naming the variable but never the value", async () => {
+    await expect(startApp({ ...AUTH_ENV, GOOGLE_CLIENT_ID: G.GOOGLE_CLIENT_ID }, { fakeAuth: true })).rejects.toThrow(/GOOGLE_CLIENT_SECRET/);
+    await expect(startApp({ ...AUTH_ENV, GOOGLE_CLIENT_SECRET: G.GOOGLE_CLIENT_SECRET }, { fakeAuth: true })).rejects.toThrow(/GOOGLE_CLIENT_ID/);
+    const err = await startApp({ ...G }).catch((e: Error) => e);
+    expect((err as Error).message).toMatch(/AUTH_ENABLED/);
+    expect((err as Error).message).not.toContain(G.GOOGLE_CLIENT_SECRET);
+  });
+
+  it("reports password and providers on /me so the UI can hide what does not apply", async () => {
+    app = await startApp({ ...AUTH_ENV, ...G }, { fakeAuth: true });
+    expect((await app.call("GET", "/me", as("alice"))).json.data.user).toMatchObject({ hasPassword: true, providers: [] });
+    expect((await app.call("GET", "/me", as("googleuser"))).json.data.user).toMatchObject({ hasPassword: false, providers: ["google"] });
+  });
+
+  it("lets a Google-only user delete their account without a password, but only with a fresh session", async () => {
+    app = await startApp({ ...AUTH_ENV, ...G }, { fakeAuth: true });
+    const phrase = "delete my account";
+    const stale = await app.call("DELETE", "/me", { ...as("googleuser"), body: { confirm: phrase } });
+    expect(stale.status).toBe(403);
+    expect(stale.json.error.code).toBe("REAUTH_REQUIRED");
+    const fresh = await app.call("DELETE", "/me", { headers: { cookie: "sid=googleuser; fresh=1" }, body: { confirm: phrase } });
+    expect(fresh.status).toBe(200);
+    expect(fresh.json.data).toEqual({ deleted: true });
+  });
+
+  it("still requires the password for a user who has one", async () => {
+    app = await startApp({ ...AUTH_ENV, ...G }, { fakeAuth: true });
+    const r = await app.call("DELETE", "/me", { ...as("alice"), body: { confirm: "delete my account" } });
+    expect(r.status).toBe(422);
+  });
+});
+
 describe("quotas", () => {
   it("caps projects per user and frees the slot on delete", async () => {
     app = await startApp({ ...AUTH_ENV, MAX_PROJECTS_PER_USER: "2" }, { fakeAuth: true });

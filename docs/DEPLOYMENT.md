@@ -76,3 +76,12 @@ Make sure the proxy overwrites, not appends to, a client-supplied `X-Forwarded-F
 - Updating: `git pull && docker compose up -d --build` (the one-shot `migrate` service applies new migrations before `api` starts).
 - Closing registration: set `AUTH_ALLOW_SIGNUP=false` and `docker compose up -d api`.
 - Rate limits and quotas are environment variables (see `.env.compose.example`). They are per API process.
+
+## Google sign-in (optional)
+
+1. Google Cloud console → APIs & Services → **OAuth consent screen**: user type External, app name, support email; scopes `openid`, `email`, `profile` only; **publish to production** (in "Testing" only listed test users can sign in).
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+   - Authorized JavaScript origin: your `PUBLIC_URL` (e.g. `https://studio.example.com`).
+   - Authorized redirect URI: `${PUBLIC_URL}/api/auth/callback/google` (exact, https in production).
+3. Put the client id and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (both or neither; server-side only; `AUTH_ENABLED=true` required) and restart the api.
+4. The api needs outbound HTTPS to `oauth2.googleapis.com` (token exchange; the browser itself talks to `accounts.google.com`). The `backend` network is `internal`, so `docker-compose.yml` puts the api on a second, non-internal `egress` network for this. If you do not use Google, remove `egress` from the api's `networks:` and it has no route out. To narrow egress further, restrict it at your host firewall to Google's API hosts.
