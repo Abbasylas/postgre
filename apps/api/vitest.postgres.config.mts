@@ -2,6 +2,6 @@ import { defineConfig } from "vitest/config";
 
 // Database-backed suite: `pnpm test:postgres` with TEST_DATABASE_URL set. Not part of the default `pnpm test`.
 export default defineConfig({
-  test: { include: ["tests/integration/repositories.postgres.test.ts"], testTimeout: 20_000, fileParallelism: false },
+  test: { include: ["tests/integration/repositories.postgres.test.ts", "tests/integration/rehearsal.postgres.test.ts"], testTimeout: 20_000, fileParallelism: false },
   esbuild: { target: "es2022", tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } },
 });

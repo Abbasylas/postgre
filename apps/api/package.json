@@ -10,7 +10,9 @@
     "lint": "eslint src tests",
     "db:migrate": "tsx src/db/migrate.ts",
     "test": "vitest run",
-    "test:postgres": "vitest run --config vitest.postgres.config.mts"
+    "test:postgres": "vitest run --config vitest.postgres.config.mts",
+    "worker": "tsx src/rehearsal/main.ts",
+    "start:worker": "node dist/rehearsal/main.js"
   },
   "dependencies": {
     "@mrs/core": "workspace:*",

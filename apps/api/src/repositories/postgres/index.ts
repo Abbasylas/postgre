@@ -123,6 +123,7 @@ const toRehearsal = (r: Selectable<Database["rehearsal_runs"]>): RehearsalRun =>
   finishedAt: isoOrNull(r.finished_at),
   durationMs: r.duration_ms,
   error: (r.error ?? null) as RehearsalRun["error"],
+  result: (r.result ?? null) as RehearsalRun["result"],
   createdAt: iso(r.created_at),
 });
 const toEvent = (r: Selectable<Database["activity_events"]>): ActivityEvent => ({
@@ -445,6 +446,11 @@ export function createPostgresRepositories(db: Db): Repositories {
     },
 
     rehearsals: {
+      async enqueue(a, versionId) {
+        if (!(await ownedVersion(db, a, versionId).executeTakeFirst())) return null;
+        const r = await db.insertInto("rehearsal_runs").values({ id: randomUUID(), migration_version_id: versionId, status: "queued", requested_by: a.id, created_at: new Date() }).returningAll().executeTakeFirstOrThrow();
+        return toRehearsal(r);
+      },
       async listForMigration(a, migrationId) {
         if (!(await ownedMigration(db, a, migrationId).executeTakeFirst())) return null;
         const rows = await db

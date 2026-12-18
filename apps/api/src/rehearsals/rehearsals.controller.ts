@@ -11,6 +11,7 @@ export class RehearsalsController {
 
   /** 503 REHEARSAL_UNAVAILABLE unless rehearsals are enabled. In demo mode no SQL is ever executed. */
   @Post("migrations/:id/rehearse")
+  @HttpCode(202)
   async rehearse(@CurrentActor() actor: Actor, @Param("id", uuidPipe) id: string) {
     return ok(await this.svc.requestRehearsal(actor, id));
   }

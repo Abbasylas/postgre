@@ -284,10 +284,16 @@ export function createMemoryRepositories(store: Store = newStore()): Repositorie
     },
 
     rehearsals: {
+      async enqueue(a, versionId) {
+        if (!version(a, versionId)) return null;
+        const r: RehearsalRun = { id: randomUUID(), migrationVersionId: versionId, status: "queued", requestedBy: a.id, cancelRequestedAt: null, startedAt: null, finishedAt: null, durationMs: null, error: null, result: null, createdAt: now() };
+        store.rehearsals.set(r.id, r);
+        return c(r);
+      },
       async listForMigration(a, migrationId) {
         if (!migration(a, migrationId)) return null;
         const vids = new Set([...store.versions.values()].filter((v) => v.migrationId === migrationId).map((v) => v.id));
-        return c(sortNewest([...store.rehearsals.values()].filter((r) => vids.has(r.migrationVersionId))));
+        return c(sortNewest([...store.rehearsals.values()].reverse().filter((r) => vids.has(r.migrationVersionId))));
       },
       async get(a, id) {
         const r = store.rehearsals.get(id);

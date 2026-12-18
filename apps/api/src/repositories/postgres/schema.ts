@@ -85,6 +85,7 @@ export interface RehearsalRunsTable {
   finished_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   duration_ms: ColumnType<number | null, number | null | undefined, number | null>;
   error: JsonOpt;
+  result: JsonOpt;
   created_at: Ts;
 }
 export interface ActivityTable {

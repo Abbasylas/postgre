@@ -101,6 +101,8 @@ export interface AnalysisRepository {
 }
 
 export interface RehearsalRepository {
+  /** Queues a rehearsal of this migration version. Null if the version is not the actor's. */
+  enqueue(actor: Actor, versionId: string): Promise<RehearsalRun | null>;
   listForMigration(actor: Actor, migrationId: string): Promise<RehearsalRun[] | null>;
   get(actor: Actor, id: string): Promise<RehearsalRun | null>;
   requestCancel(actor: Actor, id: string): Promise<RehearsalRun | null>;

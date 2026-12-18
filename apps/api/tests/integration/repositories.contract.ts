@@ -153,6 +153,19 @@ export function repositoryContract(name: string, make: () => Promise<Repositorie
       expect(await r.activity.recent(bob, 10)).toEqual([]);
     });
 
+    it("queues rehearsals, lists them newest first and records a cancel request only while queued or running", async () => {
+      const { m } = await setup();
+      const first = (await r.rehearsals.enqueue(alice, m.version.id))!;
+      const second = (await r.rehearsals.enqueue(alice, m.version.id))!;
+      expect(first).toMatchObject({ status: "queued", requestedBy: alice.id, cancelRequestedAt: null, result: null, durationMs: null });
+      expect((await r.rehearsals.listForMigration(alice, m.migration.id))!.map((x) => x.id)).toEqual([second.id, first.id]);
+      const cancelled = (await r.rehearsals.requestCancel(alice, first.id))!;
+      expect(cancelled.cancelRequestedAt).not.toBeNull();
+      expect(await r.rehearsals.enqueue(bob, m.version.id)).toBeNull();
+      expect(await r.rehearsals.get(bob, first.id)).toBeNull();
+      expect(await r.rehearsals.requestCancel(bob, first.id)).toBeNull();
+    });
+
     it("rehearsals of an unowned migration are not visible", async () => {
       const { m } = await setup();
       expect(await r.rehearsals.listForMigration(alice, m.migration.id)).toEqual([]);

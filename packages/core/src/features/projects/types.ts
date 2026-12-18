@@ -3,6 +3,7 @@ import type { AppVersion, CompatResult, RolloutStage } from "../compat/simulate"
 import type { RuleConfig } from "../analysis/rules/types";
 import type { ImportWarning } from "../schema/import";
 import type { SchemaModel } from "../schema/model";
+import type { RehearsalResult } from "../rehearsal/types";
 
 export type Environment = "development" | "staging" | "production" | "other";
 export const ENVIRONMENTS: Environment[] = ["development", "staging", "production", "other"];
@@ -101,6 +102,8 @@ export interface RehearsalRun {
   /** Measured by the worker only. Never estimated. */
   durationMs: number | null;
   error: { code: string; message: string } | null;
+  /** What the worker observed. Null until the run finishes. */
+  result: RehearsalResult | null;
   createdAt: string;
 }
 

@@ -104,9 +104,10 @@ CREATE TABLE rehearsal_runs (
   finished_at           timestamptz,
   duration_ms           integer,
   error                 jsonb,
+  result                jsonb,
   created_at            timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX rehearsal_runs_queue_idx ON rehearsal_runs (created_at) WHERE status = 'queued';
+CREATE INDEX rehearsal_runs_queue_idx ON rehearsal_runs (created_at, seq) WHERE status = 'queued';
 
 CREATE TABLE activity_events (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
