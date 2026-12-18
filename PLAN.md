@@ -6,6 +6,15 @@ Status: **Phases 1–4, 6 (static parts) and 7–8 complete; Phase 5 files writt
 > `packages/core` (pure engine, `@mrs/core`), `apps/api` (NestJS) and `apps/web` (Next.js). The browser calls same-origin `/api/*`,
 > which Next rewrites to NestJS; there are no Next route handlers. Where this document says `src/server` or Next route handlers,
 > read the NestJS modules under `apps/api/src`. See `docs/ARCHITECTURE.md`.
+> | Plan says | Now |
+> |---|---|
+> | `src/features/**`, `src/lib/sql/**` | `packages/core/src/**` (`@mrs/core/...`) |
+> | `src/server/config.ts` | `apps/api/src/config.ts` |
+> | `src/server/repositories/**` | `apps/api/src/repositories/**` |
+> | `src/app/api/**` route handlers | NestJS controllers in `apps/api/src/<module>/` |
+> | `src/app/**`, `src/components/**` | `apps/web/src/app/**`, `apps/web/src/components/**` |
+> | `tests/unit`, `tests/integration` | `packages/core/tests/unit`, `apps/api/tests/integration`, `apps/web/tests/e2e` |
+>
 > Deferred until the owner authorizes database use: the Kysely/`pg` repositories, the rehearsal worker/queue/sandbox manager, Better Auth.
 Read `AGENTS.md` (guardrails) and `docs/DESIGN.md` (visual spec) before writing code.
 
